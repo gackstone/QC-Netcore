@@ -80,6 +80,23 @@ export const useAuthStore = create<AuthState>((set) => ({
   signOut: async () => {
     const supabase = createClient()
     await supabase.auth.signOut()
+    if (typeof window !== "undefined") {
+      try {
+        if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: "CLEAR_PRIVATE_CACHE" })
+        }
+        if ("caches" in window) {
+          const keys = await caches.keys()
+          await Promise.all(
+            keys
+              .filter((k) => k.endsWith("-pages") || k.endsWith("-data"))
+              .map((k) => caches.delete(k))
+          )
+        }
+      } catch {
+        // Ignore cache cleanup errors during signout
+      }
+    }
     set({ user: null, company: null, branch: null, branches: [] })
   },
 }))

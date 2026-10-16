@@ -50,7 +50,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
             {isOnline ? "Online" : "Offline"}
           </span>
         </div>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
+        <Button variant="ghost" size="icon" className="h-11 w-11">
           <Bell className="h-4 w-4" />
         </Button>
       </div>

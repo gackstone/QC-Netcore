@@ -417,7 +417,7 @@ export default function POSPage() {
   const itemCount = getItemCount()
 
   return (
-    <div className="flex flex-col md:flex-row bg-background -m-4 md:-m-6 md:h-[calc(100vh-3.5rem)]">
+    <div className="pos-no-select flex flex-col md:flex-row bg-background -m-4 md:-m-6 md:h-[calc(100vh-3.5rem)]">
       <div className="flex flex-col md:flex-row flex-1 min-w-0">
         <div className="flex-1 min-w-0 flex flex-col md:overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3 border-b">
@@ -428,13 +428,13 @@ export default function POSPage() {
                 placeholder="Search products... ( / )"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-10"
+                className="pl-9 h-11"
               />
             </div>
             <Button
               variant="outline"
               size="icon"
-              className="h-10 w-10 shrink-0"
+              className="h-11 w-11 shrink-0"
               onClick={() => setScannerOpen(true)}
               title="Scan barcode"
             >
@@ -443,7 +443,7 @@ export default function POSPage() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 shrink-0"
+              className="h-11 w-11 shrink-0"
               onClick={() => setShowShortcuts(!showShortcuts)}
               title="Keyboard shortcuts"
             >
@@ -580,7 +580,7 @@ export default function POSPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs text-destructive hover:text-destructive"
+                className="min-h-[44px] text-xs text-destructive hover:text-destructive"
                 onClick={clearCart}
               >
                 Clear
@@ -617,12 +617,12 @@ export default function POSPage() {
                         <Button
                           variant="outline"
                           size="icon"
-                          className="h-7 w-7"
+                          className="h-11 w-11"
                           onClick={() =>
                             updateQuantity(item.product.id, item.quantity - 1)
                           }
                         >
-                          <Minus className="h-3 w-3" />
+                          <Minus className="h-3.5 w-3.5" />
                         </Button>
                         <span className="w-8 text-center text-sm font-medium">
                           {item.quantity}
@@ -630,21 +630,21 @@ export default function POSPage() {
                         <Button
                           variant="outline"
                           size="icon"
-                          className="h-7 w-7"
+                          className="h-11 w-11"
                           onClick={() =>
                             updateQuantity(item.product.id, item.quantity + 1)
                           }
                         >
-                          <Plus className="h-3 w-3" />
+                          <Plus className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 text-destructive hover:text-destructive"
+                        className="h-11 w-11 text-destructive hover:text-destructive"
                         onClick={() => removeItem(item.product.id)}
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </div>
@@ -680,7 +680,7 @@ export default function POSPage() {
                       key={method.value}
                       onClick={() => setPaymentMethod(method.value)}
                       className={cn(
-                        "flex flex-col items-center gap-1 rounded-lg border p-2 text-[10px] font-medium transition-all",
+                        "flex flex-col items-center justify-center gap-1 rounded-lg border min-h-[44px] p-2 text-[10px] font-medium transition-all",
                         paymentMethod === method.value
                           ? method.color + " border-2"
                           : "text-muted-foreground hover:bg-muted"

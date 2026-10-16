@@ -117,12 +117,12 @@ export default function DemoPOSPage() {
   }
 
   return (
-    <div className="flex gap-4 h-[calc(100vh-7rem)]">
+    <div className="pos-no-select flex gap-4 h-[calc(100vh-7rem)]">
       <div className="flex-1 flex flex-col min-w-0">
         <div className="flex items-center gap-3 mb-4">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+            <Input placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 h-11" />
           </div>
           <div className="flex gap-1.5 overflow-x-auto">
             {CATEGORIES.map((cat) => (
@@ -166,7 +166,7 @@ export default function DemoPOSPage() {
       {store.cart.length > 0 && !mobileCartOpen && (
         <button
           onClick={() => setMobileCartOpen(true)}
-          className="lg:hidden fixed bottom-4 right-4 left-4 z-50 flex items-center justify-between gap-3 rounded-xl bg-primary text-primary-foreground px-5 py-3.5 shadow-lg active:scale-[0.98] transition-transform"
+          className="lg:hidden fixed bottom-4 right-4 left-4 z-50 flex items-center justify-between gap-3 rounded-xl bg-primary text-primary-foreground px-5 py-3.5 min-h-[48px] shadow-lg active:scale-[0.98] transition-transform"
         >
           <div className="flex items-center gap-3">
             <ShoppingCart className="h-5 w-5" />
@@ -189,9 +189,9 @@ export default function DemoPOSPage() {
               </div>
               <div className="flex items-center gap-2">
                 {store.cart.length > 0 && (
-                  <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive" onClick={store.clearCart}>Clear</Button>
+                  <Button variant="ghost" size="sm" className="min-h-[44px] text-xs text-destructive" onClick={store.clearCart}>Clear</Button>
                 )}
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setMobileCartOpen(false)}>
+                <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => setMobileCartOpen(false)}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
@@ -216,16 +216,16 @@ export default function DemoPOSPage() {
                       </div>
                       <div className="flex items-center justify-between mt-2">
                         <div className="flex items-center gap-1">
-                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => store.updateCartQty(item.product.id, item.quantity - 1)}>
-                            <Minus className="h-3 w-3" />
+                          <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => store.updateCartQty(item.product.id, item.quantity - 1)}>
+                            <Minus className="h-3.5 w-3.5" />
                           </Button>
                           <span className="w-8 text-center text-sm font-medium">{item.quantity}</span>
-                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => store.updateCartQty(item.product.id, item.quantity + 1)}>
-                            <Plus className="h-3 w-3" />
+                          <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => store.updateCartQty(item.product.id, item.quantity + 1)}>
+                            <Plus className="h-3.5 w-3.5" />
                           </Button>
                         </div>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => store.removeFromCart(item.product.id)}>
-                          <Trash2 className="h-3 w-3" />
+                        <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive" onClick={() => store.removeFromCart(item.product.id)}>
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </div>
@@ -308,7 +308,7 @@ export default function DemoPOSPage() {
             <h2 className="text-sm font-semibold">Current Order</h2>
           </div>
           {store.cart.length > 0 && (
-            <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive" onClick={store.clearCart}>Clear</Button>
+            <Button variant="ghost" size="sm" className="min-h-[44px] text-xs text-destructive" onClick={store.clearCart}>Clear</Button>
           )}
         </div>
 
@@ -331,16 +331,16 @@ export default function DemoPOSPage() {
                   </div>
                   <div className="flex items-center justify-between mt-2">
                     <div className="flex items-center gap-1">
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => store.updateCartQty(item.product.id, item.quantity - 1)}>
-                        <Minus className="h-3 w-3" />
+                      <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => store.updateCartQty(item.product.id, item.quantity - 1)}>
+                        <Minus className="h-3.5 w-3.5" />
                       </Button>
                       <span className="w-8 text-center text-sm font-medium">{item.quantity}</span>
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => store.updateCartQty(item.product.id, item.quantity + 1)}>
-                        <Plus className="h-3 w-3" />
+                      <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => store.updateCartQty(item.product.id, item.quantity + 1)}>
+                        <Plus className="h-3.5 w-3.5" />
                       </Button>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => store.removeFromCart(item.product.id)}>
-                      <Trash2 className="h-3 w-3" />
+                    <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive" onClick={() => store.removeFromCart(item.product.id)}>
+                      <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
@@ -354,7 +354,7 @@ export default function DemoPOSPage() {
             <div className="flex items-center justify-between text-sm mb-1">
               <span className="text-muted-foreground">Customer</span>
               <select
-                className="text-sm font-medium bg-transparent border-none text-right cursor-pointer"
+                className="text-sm font-medium bg-transparent border-none text-right cursor-pointer min-h-[44px]"
                 value={store.selectedCustomerId}
                 onChange={(e) => store.setSelectedCustomer(e.target.value)}
               >
@@ -369,7 +369,7 @@ export default function DemoPOSPage() {
                 type="number"
                 min="0"
                 max="100"
-                className="w-20 h-7 text-right text-sm"
+                className="w-20 h-9 text-right text-sm"
                 value={store.discountPercent || ""}
                 onChange={(e) => store.setDiscount(parseFloat(e.target.value) || 0)}
                 placeholder="0"
@@ -414,7 +414,7 @@ export default function DemoPOSPage() {
                     key={m.value}
                     onClick={() => store.setPaymentMethod(m.value)}
                     className={cn(
-                      "flex flex-col items-center gap-1 rounded-lg border p-2 text-[10px] font-medium transition-all",
+                      "flex flex-col items-center justify-center gap-1 rounded-lg border min-h-[44px] p-2 text-[10px] font-medium transition-all",
                       store.paymentMethod === m.value
                         ? "bg-primary/10 border-primary/30 text-primary"
                         : "text-muted-foreground hover:bg-muted"

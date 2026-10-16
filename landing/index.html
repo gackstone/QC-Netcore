@@ -2,13 +2,21 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Quantum POS — Smart POS for Modern Businesses</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>QC POS — Smart POS for Modern Businesses</title>
 <meta name="description" content="Quantum POS helps businesses manage sales, inventory, customers, payments and reports from one powerful platform.">
+<meta name="theme-color" content="#030712">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QC POS">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png">
 <meta property="og:title" content="Quantum POS — Smart POS for Modern Businesses">
 <meta property="og:description" content="Sell faster, manage inventory, delight customers and grow your business — all in one powerful platform.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://quantumpos.co.ke">
+<meta property="og:url" content="https://pos.quantumcode.co.ke">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -1695,7 +1703,7 @@ ul { list-style: none; }
       <i data-lucide="sun" id="sunIcon" style="width:18px;height:18px;display:none"></i>
       <i data-lucide="moon" id="moonIcon" style="width:18px;height:18px"></i>
     </button>
-    <a href="#" class="nav-signin">Sign In</a>
+    <a href="/login" class="nav-signin">Sign In</a>
     <a href="/demo" class="btn btn-primary btn-sm">Try Demo <span class="btn-arrow">→</span></a>
     <button class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false">
       <i data-lucide="menu" style="width:20px;height:20px"></i>
@@ -1710,7 +1718,7 @@ ul { list-style: none; }
   <a href="#about" role="menuitem">About Us</a>
   <a href="#contact" role="menuitem">Contact</a>
   <div class="mobile-actions">
-    <a href="#" class="btn btn-secondary btn-sm" style="flex:1;justify-content:center">Sign In</a>
+    <a href="/login" class="btn btn-secondary btn-sm" style="flex:1;justify-content:center">Sign In</a>
     <a href="/demo" class="btn btn-primary btn-sm" style="flex:1;justify-content:center">Try Demo →</a>
   </div>
 </div>
@@ -2446,6 +2454,162 @@ revealElements.forEach(function(el) { revealObserver.observe(el); });
   });
 
   render();
+})();
+
+// ===== PWA SERVICE WORKER & CUSTOM INSTALL BANNER =====
+(function() {
+  var deferredPrompt = null;
+  var dismissed = false;
+
+  function isStandalone() {
+    return window.matchMedia('(display-mode: standalone)').matches ||
+           window.matchMedia('(display-mode: fullscreen)').matches ||
+           Boolean(window.navigator.standalone);
+  }
+
+  function isIOSDevice() {
+    var ua = window.navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+  }
+
+  // Inject styles for banner & toast
+  var style = document.createElement('style');
+  style.textContent = [
+    '@keyframes qcSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }',
+    '.qc-pwa-banner {',
+    '  position: fixed; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));',
+    '  z-index: 9999; width: calc(100vw - 32px); max-width: 360px; border-radius: 16px;',
+    '  background: var(--surface); border: 1px solid var(--border); padding: 16px;',
+    '  color: var(--text); box-shadow: 0 12px 40px rgba(0,0,0,0.45);',
+    '  animation: qcSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1); display: none;',
+    '}',
+    '@media (max-width: 768px) { .qc-pwa-banner { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }',
+    '.qc-pwa-row { display: flex; align-items: flex-start; gap: 14px; }',
+    '.qc-pwa-icon { width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; }',
+    '.qc-pwa-body { flex: 1; min-width: 0; }',
+    '.qc-pwa-title { font-size: 14px; font-weight: 700; margin-bottom: 2px; color: var(--text); }',
+    '.qc-pwa-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }',
+    '.qc-pwa-btn {',
+    '  margin-top: 10px; min-height: 44px; padding: 8px 16px; border-radius: 10px;',
+    '  background: var(--gradient); color: #fff; font-size: 12px; font-weight: 600;',
+    '  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border: none;',
+    '}',
+    '.qc-pwa-ios { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-light); font-size: 11px; color: var(--text-secondary); }',
+    '.qc-pwa-close {',
+    '  width: 44px; height: 44px; margin: -6px -6px 0 0; border-radius: 10px;',
+    '  display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; background: transparent; border: none;',
+    '}',
+    '.qc-pwa-close:hover { background: var(--surface-light); color: var(--text); }',
+    '.qc-pwa-toast {',
+    '  position: fixed; top: 16px; right: 16px; z-index: 10000; border-radius: 12px;',
+    '  background: var(--surface); border: 1px solid var(--border); padding: 10px 14px;',
+    '  color: var(--text); box-shadow: 0 12px 32px rgba(0,0,0,0.4); display: none; align-items: center; gap: 10px;',
+    '  font-size: 13px; font-weight: 600; cursor: pointer; min-height: 44px;',
+    '}'
+  ].join('\n');
+  document.head.appendChild(style);
+
+  // Create banner element
+  var banner = document.createElement('aside');
+  banner.className = 'qc-pwa-banner';
+  banner.setAttribute('aria-label', 'Install QC POS App');
+  banner.innerHTML = [
+    '<div class="qc-pwa-row">',
+    '  <img src="/icons/icon-192x192.png" alt="QC POS" class="qc-pwa-icon" width="48" height="48">',
+    '  <div class="qc-pwa-body">',
+    '    <div class="qc-pwa-title">Install QC POS</div>',
+    '    <div class="qc-pwa-desc">Get faster access and work offline</div>',
+    '    <div id="qcPwaActionWrap"></div>',
+    '  </div>',
+    '  <button type="button" class="qc-pwa-close" id="qcPwaClose" aria-label="Close install banner">&#x2715;</button>',
+    '</div>'
+  ].join('');
+  document.body.appendChild(banner);
+
+  var actionWrap = document.getElementById('qcPwaActionWrap');
+  var closeBtn = document.getElementById('qcPwaClose');
+
+  function updateBannerUI() {
+    if (isStandalone() || dismissed) {
+      banner.style.display = 'none';
+      return;
+    }
+    if (deferredPrompt) {
+      actionWrap.innerHTML = '<button type="button" class="qc-pwa-btn" id="qcPwaInstallBtn">Install</button>';
+      var installBtn = document.getElementById('qcPwaInstallBtn');
+      if (installBtn) {
+        installBtn.addEventListener('click', function() {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then(function(choice) {
+            if (choice.outcome === 'accepted') {
+              deferredPrompt = null;
+              banner.style.display = 'none';
+            }
+          });
+        });
+      }
+      banner.style.display = 'block';
+    } else if (isIOSDevice()) {
+      actionWrap.innerHTML = '<div class="qc-pwa-ios">Tap Share, then Add to Home Screen</div>';
+      banner.style.display = 'block';
+    } else {
+      banner.style.display = 'none';
+    }
+  }
+
+  closeBtn.addEventListener('click', function() {
+    dismissed = true;
+    banner.style.display = 'none';
+  });
+
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    updateBannerUI();
+  });
+
+  window.addEventListener('appinstalled', function() {
+    deferredPrompt = null;
+    banner.style.display = 'none';
+  });
+
+  updateBannerUI();
+
+  // Register Service Worker on load
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+      navigator.serviceWorker.register('/service-worker.js', { scope: '/', updateViaCache: 'none' }).then(function(reg) {
+        function showUpdateToast(worker) {
+          var toast = document.createElement('button');
+          toast.type = 'button';
+          toast.className = 'qc-pwa-toast';
+          toast.style.display = 'inline-flex';
+          toast.textContent = 'New version available, tap to refresh';
+          toast.addEventListener('click', function() {
+            worker.postMessage({ type: 'SKIP_WAITING' });
+          });
+          document.body.appendChild(toast);
+        }
+        if (reg.waiting) showUpdateToast(reg.waiting);
+        reg.addEventListener('updatefound', function() {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function() {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateToast(nw);
+            }
+          });
+        });
+      });
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function() {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+    });
+  }
 })();
 </script>
 </body>

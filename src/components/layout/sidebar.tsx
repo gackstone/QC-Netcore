@@ -92,7 +92,7 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
             variant="ghost"
             size="icon"
             onClick={onToggle}
-            className="h-8 w-8"
+            className="h-11 w-11"
           >
             {isCollapsed ? <Menu className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
@@ -110,7 +110,7 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 min-h-[44px] text-sm font-medium transition-colors",
                     isActive
                       ? "bg-sidebar-accent text-sidebar-accent-foreground"
                       : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -142,12 +142,12 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
                 </p>
                 <p className="text-xs text-muted-foreground truncate">{user?.role}</p>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={signOut}>
+              <Button variant="ghost" size="icon" className="h-11 w-11" onClick={signOut}>
                 <LogOut className="h-4 w-4" />
               </Button>
             </div>
           ) : (
-            <Button variant="ghost" size="icon" className="w-full" onClick={signOut}>
+            <Button variant="ghost" size="icon" className="w-full h-11" onClick={signOut}>
               <LogOut className="h-4 w-4" />
             </Button>
           )}

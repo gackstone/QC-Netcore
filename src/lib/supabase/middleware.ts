@@ -38,8 +38,14 @@ export async function updateSession(request: NextRequest) {
   const isDemoPage = request.nextUrl.pathname.startsWith("/demo")
   const isLandingPage = request.nextUrl.pathname.startsWith("/landing")
   const isApiRoute = request.nextUrl.pathname.startsWith("/api")
+  const isPwaAsset =
+    request.nextUrl.pathname === "/service-worker.js" ||
+    request.nextUrl.pathname === "/manifest.webmanifest" ||
+    request.nextUrl.pathname === "/offline.html" ||
+    request.nextUrl.pathname === "/apple-touch-icon.png" ||
+    request.nextUrl.pathname.startsWith("/icons/")
 
-  if (isApiRoute || isSetupPage || isDemoPage || isLandingPage) {
+  if (isApiRoute || isSetupPage || isDemoPage || isLandingPage || isPwaAsset) {
     return supabaseResponse
   }
 
