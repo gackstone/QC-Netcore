@@ -206,6 +206,7 @@ export default function UsersPage() {
             email: formData.email.trim().toLowerCase(),
             password: formData.password,
             full_name: `${formData.first_name.trim()} ${formData.last_name.trim()}`.trim(),
+            phone: formData.phone.trim() || null,
             role: formData.role,
             branch_id: formData.branch_id || null,
           }),
@@ -516,7 +517,7 @@ export default function UsersPage() {
                     <SelectValue placeholder="Select role" />
                   </SelectTrigger>
                   <SelectContent>
-                    {USER_ROLES.filter((r) => ["cashier", "viewer"].includes(r.value)).map((role) => (
+                    {USER_ROLES.filter((r) => ["manager", "cashier", "viewer"].includes(r.value)).map((role) => (
                       <SelectItem key={role.value} value={role.value}>
                         {role.label}
                       </SelectItem>

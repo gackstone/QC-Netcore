@@ -1,4 +1,4 @@
-const CACHE_VERSION = "qc-pos-v1";
+const CACHE_VERSION = "qc-pos-v2";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
@@ -7,7 +7,6 @@ const DATA_CACHE = `${CACHE_VERSION}-data`;
 const ALL_CACHES = [SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, DATA_CACHE];
 
 const PRECACHE_URLS = [
-  "/",
   "/offline.html",
   "/manifest.webmanifest",
   "/apple-touch-icon.png",
@@ -76,11 +75,14 @@ function isNeverCacheRequest(request, url) {
 
   const pathname = url.pathname.toLowerCase();
 
-  // Never cache auth, login, setup, checkout, payment, or API mutation/payment routes
+  // Never cache auth pages, session endpoints, setup, checkout, payment, or API routes
   if (
     pathname.startsWith("/auth") ||
     pathname.includes("/auth/") ||
     pathname.startsWith("/login") ||
+    pathname.startsWith("/signup") ||
+    pathname.startsWith("/forgot-password") ||
+    pathname.startsWith("/reset-password") ||
     pathname.startsWith("/setup") ||
     pathname.includes("/checkout") ||
     pathname.includes("/payment") ||
@@ -228,12 +230,16 @@ self.addEventListener("fetch", (event) => {
         const cache = await caches.open(PAGES_CACHE);
         try {
           const networkResponse = await fetch(request);
-          // Only cache valid 200 responses that did not redirect to /login
-          const redirectedToLogin =
+          // Only cache valid 200 responses that did not redirect to auth pages
+          const responsePath = networkResponse.url ? new URL(networkResponse.url).pathname : "";
+          const redirectedToAuth =
             networkResponse.redirected &&
-            new URL(networkResponse.url).pathname.startsWith("/login");
+            (responsePath.startsWith("/login") ||
+              responsePath.startsWith("/signup") ||
+              responsePath.startsWith("/forgot-password") ||
+              responsePath.startsWith("/reset-password"));
 
-          if (networkResponse.ok && !redirectedToLogin) {
+          if (networkResponse.ok && !redirectedToAuth) {
             cache.put(request, networkResponse.clone());
           }
           return networkResponse;

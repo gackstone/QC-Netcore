@@ -61,7 +61,10 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
   const isMobile = useMediaQuery("(max-width: 768px)")
 
   const filteredItems = NAVIGATION_ITEMS.filter((item) => {
-    if (!user) return true
+    if (!user) return false
+    if (user.role === "cashier") {
+      return ["/pos", "/sales"].includes(item.href)
+    }
     if (["/branches", "/users", "/roles", "/settings"].includes(item.href)) {
       return ["owner", "admin"].includes(user.role)
     }

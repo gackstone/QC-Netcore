@@ -17,6 +17,17 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    const { data: callerProfile, error: profileError } = await supabase
+      .from("users")
+      .select("company_id")
+      .eq("id", caller.id)
+      .is("deleted_at", null)
+      .single()
+
+    if (profileError || !callerProfile) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const { searchParams } = new URL(request.url)
     const checkoutRequestId = searchParams.get("checkoutRequestId")
 
@@ -26,8 +37,9 @@ export async function GET(request: Request) {
 
     const { data: transaction, error: fetchError } = await supabaseAdmin
       .from("mpesa_transactions")
-      .select("id, status, result_code, result_desc, mpesa_receipt, amount, sale_id")
+      .select("id, company_id, status, result_code, result_desc, mpesa_receipt, amount, sale_id")
       .eq("checkout_request_id", checkoutRequestId)
+      .eq("company_id", callerProfile.company_id)
       .single()
 
     if (fetchError || !transaction) {

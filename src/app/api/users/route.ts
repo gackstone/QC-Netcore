@@ -7,7 +7,7 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-const ROLES_THAT_CAN_BE_ASSIGNED = ["cashier", "viewer"] as const
+const ROLES_THAT_CAN_BE_ASSIGNED = ["manager", "cashier", "viewer"] as const
 const ROLES_THAT_CAN_CREATE_USERS = ["owner", "admin"] as const
 
 export async function POST(request: Request) {
@@ -31,11 +31,11 @@ export async function POST(request: Request) {
     }
 
     if (!(ROLES_THAT_CAN_CREATE_USERS as readonly string[]).includes(callerProfile.role)) {
-      return NextResponse.json({ error: "Forbidden — only owners and admins can create users" }, { status: 403 })
+      return NextResponse.json({ error: "Forbidden — only owners and admins can create staff accounts" }, { status: 403 })
     }
 
     const body = await request.json()
-    const { email, password, full_name, role, branch_id } = body
+    const { email, password, full_name, phone, role, branch_id } = body
 
     if (!email || !password || !full_name) {
       return NextResponse.json(
@@ -47,20 +47,25 @@ export async function POST(request: Request) {
     const requestedRole = role || "cashier"
     if (!(ROLES_THAT_CAN_BE_ASSIGNED as readonly string[]).includes(requestedRole)) {
       return NextResponse.json(
-        { error: "You can only assign cashier or viewer roles" },
+        { error: "Staff accounts can only be assigned manager, cashier, or viewer roles" },
         { status: 403 }
       )
     }
 
     const { data: authUser, error: createAuthError } = await supabaseAdmin.auth.admin.createUser({
-      email,
+      email: email.trim().toLowerCase(),
       password,
       email_confirm: true,
+      user_metadata: {
+        full_name: full_name.trim(),
+        company_id: callerProfile.company_id,
+        role: requestedRole,
+      },
     })
 
     if (createAuthError) {
       return NextResponse.json(
-        { error: "Invalid email or password" },
+        { error: "Could not create staff user. Email may already be in use." },
         { status: 400 }
       )
     }
@@ -70,8 +75,9 @@ export async function POST(request: Request) {
       .insert({
         id: authUser.user.id,
         company_id: callerProfile.company_id,
-        email,
-        full_name,
+        email: email.trim().toLowerCase(),
+        full_name: full_name.trim(),
+        phone: phone?.trim() || null,
         role: requestedRole,
         branch_id: branch_id || callerProfile.branch_id,
         is_active: true,

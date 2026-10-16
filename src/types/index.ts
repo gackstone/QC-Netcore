@@ -130,13 +130,23 @@ export interface Branch {
 export interface User {
   id: string
   company_id: string
+  merchant_id?: string
   branch_id: string | null
   full_name: string
+  name?: string
+  username?: string | null
   email: string
   phone: string | null
+  password_hash?: string | null
   role: 'owner' | 'admin' | 'manager' | 'cashier' | 'viewer'
+  status?: 'active' | 'pending' | 'disabled'
   avatar_url: string | null
   is_active: boolean
+  email_verified_at?: string | null
+  last_login_at?: string | null
+  failed_attempts?: number
+  locked_until?: string | null
+  must_change_password?: boolean
   created_at: string
   updated_at: string
   deleted_at: string | null

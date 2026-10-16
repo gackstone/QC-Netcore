@@ -79,7 +79,12 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   signOut: async () => {
     const supabase = createClient()
-    await supabase.auth.signOut()
+    await Promise.allSettled([
+      supabase.auth.signOut(),
+      typeof window !== "undefined"
+        ? fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
+        : Promise.resolve(),
+    ])
     if (typeof window !== "undefined") {
       try {
         if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
