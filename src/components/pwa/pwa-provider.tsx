@@ -27,12 +27,67 @@ export function PwaProvider() {
   const [isStandalone, setIsStandalone] = useState(true) // Default true until client check
   const [dismissedInSession, setDismissedInSession] = useState(false)
   const [installing, setInstalling] = useState(false)
+  const [isInputFocused, setIsInputFocused] = useState(false)
   const [updateRegistration, setUpdateRegistration] = useState<ServiceWorkerRegistration | null>(null)
   const refreshingRef = useRef(false)
 
-  // 1. Register Service Worker on page load & listen for updates
+  // Auto-hide install banner when keyboard appears or form inputs are focused
+  useEffect(() => {
+    if (typeof window === "undefined") return
+
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        setIsInputFocused(true)
+      }
+    }
+
+    const handleFocusOut = () => {
+      setIsInputFocused(false)
+    }
+
+    window.addEventListener("focusin", handleFocusIn)
+    window.addEventListener("focusout", handleFocusOut)
+
+    return () => {
+      window.removeEventListener("focusin", handleFocusIn)
+      window.removeEventListener("focusout", handleFocusOut)
+    }
+  }, [])
+
+  // 1. Register Service Worker on page load (disabled in development so code changes show immediately)
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+      return
+    }
+
+    if (process.env.NODE_ENV === "development") {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => {
+          for (const registration of registrations) {
+            registration.unregister()
+          }
+        })
+        .catch(() => {})
+
+      if ("caches" in window) {
+        caches
+          .keys()
+          .then((keys) => {
+            for (const key of keys) {
+              if (key.startsWith("qc-pos-")) {
+                caches.delete(key)
+              }
+            }
+          })
+          .catch(() => {})
+      }
       return
     }
 
@@ -57,10 +112,8 @@ export function PwaProvider() {
             }
           })
         })
-      } catch (err) {
-        if (process.env.NODE_ENV === "development") {
-          console.error("Service worker registration failed:", err)
-        }
+      } catch {
+        // Ignore service worker registration errors
       }
     }
 
@@ -174,7 +227,7 @@ export function PwaProvider() {
   }, [updateRegistration])
 
   const showInstallBanner =
-    !isStandalone && !dismissedInSession && (Boolean(deferredPrompt) || isIOS)
+    !isStandalone && !dismissedInSession && !isInputFocused && (Boolean(deferredPrompt) || isIOS)
 
   return (
     <>
@@ -208,7 +261,7 @@ export function PwaProvider() {
       {showInstallBanner && (
         <aside
           aria-label="Install QC POS App"
-          className="pwa-install-banner fixed left-4 z-[9999] w-[calc(100vw-32px)] max-w-[360px] rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-4 text-zinc-900 dark:text-zinc-100 shadow-[0_12px_40px_rgba(0,0,0,0.22)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] transition-all duration-300"
+          className="pwa-install-banner fixed left-4 bottom-4 md:bottom-6 z-[9999] w-[calc(100vw-32px)] max-w-[360px] rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md p-4 text-zinc-900 dark:text-zinc-100 shadow-[0_12px_40px_rgba(0,0,0,0.22)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] transition-all duration-300"
         >
           <div className="flex items-start gap-3.5">
             {/* App Icon */}

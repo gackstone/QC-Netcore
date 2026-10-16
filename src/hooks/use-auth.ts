@@ -1,13 +1,12 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
-import { useRouter, usePathname } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { useAuthStore } from "@/stores/auth-store"
 
 export function useAuth() {
   const router = useRouter()
-  const pathname = usePathname()
   const { user, company, branch, branches, isLoading, setUser, setCompany, setBranch, setBranches, fetchUserData, signOut } = useAuthStore()
   const [initialized, setInitialized] = useState(false)
 
@@ -36,7 +35,7 @@ export function useAuth() {
       const supabase = createClient()
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
-      router.push("/")
+      router.push("/dashboard")
       router.refresh()
     },
     [router]
@@ -53,7 +52,7 @@ export function useAuth() {
 
   const handleSignOut = useCallback(async () => {
     await signOut()
-    router.push("/login")
+    router.push("/")
     router.refresh()
   }, [signOut, router])
 

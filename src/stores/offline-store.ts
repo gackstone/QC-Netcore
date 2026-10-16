@@ -18,7 +18,7 @@ interface OfflineStore {
 }
 
 export const useOfflineStore = create<OfflineStore>((set, get) => ({
-  isOnline: typeof navigator !== "undefined" ? navigator.onLine : true,
+  isOnline: true,
   queue: [],
 
   setOnline: (online) => set({ isOnline: online }),

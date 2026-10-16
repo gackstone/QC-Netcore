@@ -101,8 +101,11 @@ function AuthPortalContent({ initialMode = "signin" }: AuthPortalProps) {
     setFieldErrors({})
     if (typeof window !== "undefined") {
       const nextParam = searchParams.get("next")
-      const query = nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""
-      const newPath = targetMode === "signup" ? `/signup${query}` : `/login${query}`
+      const nextQuery = nextParam ? `&next=${encodeURIComponent(nextParam)}` : ""
+      const newPath =
+        targetMode === "signup"
+          ? `/login?mode=signup${nextQuery}`
+          : `/login${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`
       window.history.replaceState(null, "", newPath)
     }
   }
@@ -155,14 +158,32 @@ function AuthPortalContent({ initialMode = "signin" }: AuthPortalProps) {
 
       toast.success("Welcome back!")
       const requestedNext = searchParams.get("next")
-      const safeNext =
-        requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")
-          ? requestedNext
-          : null
+      let safeNext: string | null = null
 
+      if (requestedNext) {
+        try {
+          const decoded = decodeURIComponent(requestedNext).trim()
+          if (
+            decoded.startsWith("/") &&
+            !decoded.startsWith("//") &&
+            !decoded.startsWith("/\\") &&
+            !decoded.includes("\\") &&
+            !decoded.includes(":") &&
+            /^\/[a-zA-Z0-9_\-\/]*$/.test(decoded.split("?")[0]) &&
+            !decoded.startsWith("/login") &&
+            decoded !== "/"
+          ) {
+            safeNext = decoded
+          }
+        } catch {
+          safeNext = null
+        }
+      }
+
+      const fallback = data.user?.role === "cashier" ? "/pos" : "/dashboard"
       const targetUrl = data.user?.mustChangePassword
         ? "/reset-password?first_login=1"
-        : safeNext || data.redirectTo || "/"
+        : safeNext || data.redirectTo || fallback
 
       router.replace(targetUrl)
       router.refresh()
@@ -246,7 +267,7 @@ function AuthPortalContent({ initialMode = "signin" }: AuthPortalProps) {
 
       if (data.autoSignedIn) {
         toast.success("Store & owner account created!")
-        router.replace(data.redirectTo || "/")
+        router.replace(data.redirectTo || "/dashboard")
         router.refresh()
         return
       }
@@ -279,7 +300,7 @@ function AuthPortalContent({ initialMode = "signin" }: AuthPortalProps) {
         {/* Brand Header */}
         <div className="mb-6 flex flex-col items-center text-center">
           <Link
-            href="/landing.html"
+            href="/"
             className="group mb-3 inline-flex items-center gap-3 focus:outline-none"
           >
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#030712] border border-[#287cff]/30 shadow-[0_0_24px_rgba(40,124,255,0.25)]">

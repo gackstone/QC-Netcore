@@ -342,7 +342,11 @@ export async function POST(request: Request) {
       await supabaseAdmin.auth.admin.deleteUser(createdUserId).catch(() => {})
     }
     if (createdCompanyId) {
-      await supabaseAdmin.from("companies").delete().eq("id", createdCompanyId).catch(() => {})
+      try {
+        await supabaseAdmin.from("companies").delete().eq("id", createdCompanyId)
+      } catch {
+        // Ignore cleanup errors
+      }
     }
     return NextResponse.json(
       { error: "An unexpected error occurred during registration. Please try again." },

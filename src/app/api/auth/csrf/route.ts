@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
-import { CSRF_COOKIE_NAME, generateCsrfToken } from "@/lib/auth-security"
+import { generateCsrfToken, CSRF_COOKIE_NAME } from "@/lib/auth-security"
+
+export const dynamic = "force-dynamic"
 
 export async function GET() {
-  const cookieStore = await cookies()
-  let csrfToken = cookieStore.get(CSRF_COOKIE_NAME)?.value
-
-  if (!csrfToken || csrfToken.length < 32) {
-    csrfToken = generateCsrfToken()
-  }
-
+  const token = generateCsrfToken()
   const response = NextResponse.json(
-    { csrfToken },
+    { csrfToken: token },
     {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate",
@@ -19,12 +14,14 @@ export async function GET() {
     }
   )
 
-  response.cookies.set(CSRF_COOKIE_NAME, csrfToken, {
+  const isProd = process.env.NODE_ENV === "production"
+
+  response.cookies.set(CSRF_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isProd,
     sameSite: "lax",
     path: "/",
-    maxAge: 8 * 60 * 60,
+    maxAge: 24 * 60 * 60, // 24 hours
   })
 
   return response

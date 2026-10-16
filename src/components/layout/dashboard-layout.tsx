@@ -52,7 +52,7 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
         (r) => pathname === r || pathname.startsWith(`${r}/`)
       )
       if (isOwnerRoute) {
-        router.replace("/")
+        router.replace("/dashboard")
       }
     }
   }, [user, isLoading, pathname, router])

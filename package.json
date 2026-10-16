@@ -2,11 +2,17 @@
   "name": "quantum-pos",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "dev": "node scripts/run-next.mjs dev -p 3000",
+    "build": "node scripts/run-next.mjs build",
+    "start": "node scripts/run-next.mjs start -p 3000",
+    "lint": "eslint",
+    "db:setup": "node scripts/db-setup.mjs",
+    "db:seed": "node supabase/seed-owner.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.19",

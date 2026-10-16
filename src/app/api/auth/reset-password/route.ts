@@ -124,6 +124,13 @@ export async function POST(request: Request) {
       targetUserId = sessionUser.id
     }
 
+    if (!targetUserId) {
+      return NextResponse.json(
+        { error: "Unable to identify account for password reset." },
+        { status: 400 }
+      )
+    }
+
     // Update password in Supabase Auth
     const { error: updateAuthErr } = await supabaseAdmin.auth.admin.updateUserById(targetUserId, {
       password,

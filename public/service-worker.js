@@ -83,6 +83,7 @@ function isNeverCacheRequest(request, url) {
     pathname.startsWith("/signup") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password") ||
+    pathname.startsWith("/verify-email") ||
     pathname.startsWith("/setup") ||
     pathname.includes("/checkout") ||
     pathname.includes("/payment") ||

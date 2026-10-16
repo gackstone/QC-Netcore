@@ -85,7 +85,7 @@ export const POS_SHORTCUTS = {
 } as const
 
 export const NAVIGATION_ITEMS = [
-  { label: "Dashboard", href: "/", icon: "LayoutDashboard" },
+  { label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard" },
   { label: "POS", href: "/pos", icon: "ShoppingCart" },
   { label: "Products", href: "/products", icon: "Package" },
   { label: "Inventory", href: "/inventory", icon: "Warehouse" },

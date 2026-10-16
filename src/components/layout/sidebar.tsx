@@ -107,7 +107,7 @@ export function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
           <nav className="space-y-1 px-2">
             {filteredItems.map((item) => {
               const Icon = iconMap[item.icon]
-              const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href))
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
               return (
                 <Link
                   key={item.href}

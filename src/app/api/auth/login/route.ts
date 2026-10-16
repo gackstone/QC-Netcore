@@ -289,7 +289,7 @@ export async function POST(request: Request) {
     )
 
     // Determine post-login redirect based on role
-    const defaultRedirect = role === "cashier" ? "/pos" : "/"
+    const defaultRedirect = role === "cashier" ? "/pos" : "/dashboard"
 
     const response = NextResponse.json(
       {
