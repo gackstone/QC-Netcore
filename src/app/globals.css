@@ -188,3 +188,42 @@
     transform: scale(0.95);
   }
 }
+
+/* Print optimization for thermal receipt & ticketing */
+@media print {
+  @page {
+    margin: 0;
+    size: auto;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #printable-receipt,
+  #printable-receipt * {
+    visibility: visible;
+  }
+
+  #printable-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 8px !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  nav,
+  header,
+  aside,
+  button,
+  .pwa-install-banner {
+    display: none !important;
+  }
+}

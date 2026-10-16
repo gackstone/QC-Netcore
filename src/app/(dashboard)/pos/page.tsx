@@ -33,6 +33,7 @@ import {
 } from "lucide-react"
 import { MpesaPaymentDialog } from "@/components/ui/mpesa-payment-dialog"
 import { BarcodeScanner } from "@/components/scanner/barcode-scanner"
+import { ReceiptDialog, type ReceiptData } from "@/components/pos/receipt-dialog"
 import type { Product, Category } from "@/types"
 
 export default function POSPage() {
@@ -60,6 +61,8 @@ export default function POSPage() {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [mpesaDialogOpen, setMpesaDialogOpen] = useState(false)
   const [scannerOpen, setScannerOpen] = useState(false)
+  const [currentReceipt, setCurrentReceipt] = useState<ReceiptData | null>(null)
+  const [receiptOpen, setReceiptOpen] = useState(false)
   const pendingInvoiceRef = useRef<string | null>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
@@ -248,7 +251,40 @@ export default function POSPage() {
         }
       }
 
-      toast.success(`Sale completed! ${pendingInvoiceRef.current}`)
+      const invNum = pendingInvoiceRef.current || `INV-${Date.now()}`
+      const receiptData: ReceiptData = {
+        invoiceNumber: invNum,
+        ticketNumber: invNum.replace(/^INV-/, "TKT-"),
+        createdAt: new Date(),
+        cashierName: user.full_name || user.email,
+        customerName: "Walk-in Customer",
+        items: items.map((i) => ({
+          name: i.product.name,
+          quantity: i.quantity,
+          unitPrice: i.product.unit_price,
+          total: i.total,
+        })),
+        subtotal: getSubtotal(),
+        taxAmount: getTaxAmount(TAX_RATE),
+        discountAmount: 0,
+        totalAmount: getTotal(TAX_RATE),
+        paymentMethod: "mpesa",
+        amountPaid: getTotal(TAX_RATE),
+        changeAmount: 0,
+        mpesaReference: mpesaReceipt,
+        companyName: company?.name,
+        companyPhone: company?.phone,
+        companyEmail: company?.email,
+        branchName: branch?.name,
+        branchAddress: branch?.address,
+        branchPhone: branch?.phone,
+        receiptHeader: (company as any)?.receipt_header,
+        receiptFooter: (company as any)?.receipt_footer,
+      }
+
+      toast.success(`Sale completed! ${invNum}`)
+      setCurrentReceipt(receiptData)
+      setReceiptOpen(true)
       clearCart()
       pendingInvoiceRef.current = null
       setPendingSaleId(null)
@@ -258,7 +294,7 @@ export default function POSPage() {
     } finally {
       setProcessing(false)
     }
-  }, [items, user, branch, getTotal, clearCart])
+  }, [items, user, branch, company, getTotal, getSubtotal, getTaxAmount, clearCart])
 
   const createSale = useCallback(async () => {
     if (!user || !branch || !company) return
@@ -325,7 +361,38 @@ export default function POSPage() {
         }
       }
 
+      const receiptData: ReceiptData = {
+        invoiceNumber,
+        ticketNumber: invoiceNumber.replace(/^INV-/, "TKT-"),
+        createdAt: new Date(),
+        cashierName: user.full_name || user.email,
+        customerName: "Walk-in Customer",
+        items: items.map((i) => ({
+          name: i.product.name,
+          quantity: i.quantity,
+          unitPrice: i.product.unit_price,
+          total: i.total,
+        })),
+        subtotal,
+        taxAmount,
+        discountAmount: 0,
+        totalAmount: total,
+        paymentMethod,
+        amountPaid: total,
+        changeAmount: 0,
+        companyName: company?.name,
+        companyPhone: company?.phone,
+        companyEmail: company?.email,
+        branchName: branch?.name,
+        branchAddress: branch?.address,
+        branchPhone: branch?.phone,
+        receiptHeader: (company as any)?.receipt_header,
+        receiptFooter: (company as any)?.receipt_footer,
+      }
+
       toast.success(`Sale completed! ${invoiceNumber}`)
+      setCurrentReceipt(receiptData)
+      setReceiptOpen(true)
       clearCart()
     } catch (error) {
       console.error("Sale error:", error)
@@ -741,6 +808,16 @@ export default function POSPage() {
         onScan={handleBarcodeScan}
         title="Scan Product"
         description="Point your camera at a product barcode"
+      />
+
+      <ReceiptDialog
+        open={receiptOpen}
+        onOpenChange={setReceiptOpen}
+        receipt={currentReceipt}
+        onNewSale={() => {
+          clearCart()
+          setCurrentReceipt(null)
+        }}
       />
     </div>
   )

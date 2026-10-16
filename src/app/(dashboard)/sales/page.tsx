@@ -25,6 +25,7 @@ import {
 import { cn, formatCurrency, formatDateTime, formatDate } from "@/lib/utils"
 import { PAYMENT_METHODS, ITEMS_PER_PAGE } from "@/lib/constants"
 import type { Sale, SaleItem, Customer } from "@/types"
+import { ReceiptDialog, type ReceiptData } from "@/components/pos/receipt-dialog"
 import toast from "react-hot-toast"
 import {
   Search,
@@ -37,6 +38,7 @@ import {
   Calendar,
   X,
   Loader2,
+  Printer,
 } from "lucide-react"
 
 interface SaleWithDetails extends Sale {
@@ -87,12 +89,51 @@ export default function SalesPage() {
   const [totalCount, setTotalCount] = useState(0)
   const [selectedSale, setSelectedSale] = useState<SaleWithDetails | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
+  const [receiptOpen, setReceiptOpen] = useState(false)
+  const [receiptData, setReceiptData] = useState<ReceiptData | null>(null)
   const [stats, setStats] = useState({
     totalSales: 0,
     averageSale: 0,
     todaySales: 0,
     totalTransactions: 0,
   })
+
+  const handlePrintSaleReceipt = useCallback(
+    (sale: SaleWithDetails) => {
+      const receipt: ReceiptData = {
+        invoiceNumber: sale.invoice_number,
+        ticketNumber: sale.invoice_number.replace(/^INV-/, "TKT-"),
+        createdAt: sale.created_at,
+        cashierName: "Staff",
+        customerName: sale.customers?.full_name || "Walk-in Customer",
+        items: (sale.sale_items || []).map((i) => ({
+          name: i.product_name,
+          quantity: i.quantity,
+          unitPrice: i.unit_price,
+          total: i.total,
+        })),
+        subtotal: sale.subtotal,
+        taxAmount: sale.tax_amount,
+        discountAmount: sale.discount_amount,
+        totalAmount: sale.total_amount,
+        paymentMethod: sale.payment_method,
+        amountPaid: sale.amount_paid,
+        changeAmount: sale.change_amount,
+        mpesaReference: sale.mpesa_reference,
+        companyName: company?.name,
+        companyPhone: company?.phone,
+        companyEmail: company?.email,
+        branchName: branch?.name,
+        branchAddress: branch?.address,
+        branchPhone: branch?.phone,
+        receiptHeader: (company as any)?.receipt_header,
+        receiptFooter: (company as any)?.receipt_footer,
+      }
+      setReceiptData(receipt)
+      setReceiptOpen(true)
+    },
+    [company, branch]
+  )
 
   const fetchSales = useCallback(async () => {
     if (!company?.id || !branch?.id) return
@@ -408,14 +449,26 @@ export default function SalesPage() {
                               </Badge>
                             </td>
                             <td className="whitespace-nowrap py-3 text-right">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={() => viewSaleDetail(sale)}
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
+                              <div className="flex items-center justify-end gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                  title="Print Receipt / Ticket"
+                                  onClick={() => handlePrintSaleReceipt(sale)}
+                                >
+                                  <Printer className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  title="View Details"
+                                  onClick={() => viewSaleDetail(sale)}
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </td>
                           </tr>
                         )
@@ -575,10 +628,37 @@ export default function SalesPage() {
                   <p className="mt-1 text-sm">{selectedSale.notes}</p>
                 </div>
               )}
+
+              <div className="border-t pt-4 flex items-center justify-between gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDetailOpen(false)}
+                >
+                  Close
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setDetailOpen(false)
+                    handlePrintSaleReceipt(selectedSale)
+                  }}
+                  className="gap-2 bg-gradient-to-r from-[#287cff] to-[#7c3cff] text-white hover:opacity-95"
+                >
+                  <Printer className="h-4 w-4" />
+                  Print Receipt / Ticket
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      <ReceiptDialog
+        open={receiptOpen}
+        onOpenChange={setReceiptOpen}
+        receipt={receiptData}
+      />
     </>
   )
 }
