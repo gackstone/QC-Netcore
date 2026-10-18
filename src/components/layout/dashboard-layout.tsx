@@ -4,8 +4,8 @@ import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Sidebar } from "./sidebar"
 import { Header } from "./header"
-import { useMediaQuery } from "@/hooks/use-media-query"
 import { useAuth } from "@/hooks/use-auth"
+import { useSidebarStore } from "@/stores/sidebar-store"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -15,17 +15,10 @@ interface DashboardLayoutProps {
 const OWNER_ONLY_ROUTES = ["/users", "/roles", "/branches", "/settings"]
 
 export function DashboardLayout({ children, title }: DashboardLayoutProps) {
-  const [collapsed, setCollapsed] = React.useState(false)
-  const isMobile = useMediaQuery("(max-width: 768px)")
+  const toggleMobileOpen = useSidebarStore((s) => s.toggleMobileOpen)
   const { user, isLoading } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
-
-  React.useEffect(() => {
-    if (isMobile) {
-      setCollapsed(true)
-    }
-  }, [isMobile])
 
   React.useEffect(() => {
     if (isLoading) return
@@ -58,19 +51,14 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
   }, [user, isLoading, pathname, router])
 
   return (
-    <div className="min-h-screen">
-      <Sidebar isCollapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
-      <div
-        className="transition-all duration-300"
-        style={{
-          marginLeft: isMobile ? 0 : collapsed ? "4rem" : "16rem",
-        }}
-      >
+    <div className="min-h-screen flex w-full bg-background text-foreground">
+      <Sidebar />
+      <div className="flex-1 min-w-0 flex flex-col">
         <Header
-          onMenuClick={() => setCollapsed(!collapsed)}
+          onMenuClick={toggleMobileOpen}
           title={title}
         />
-        <main className="p-4 md:p-6">{children}</main>
+        <main className="p-4 md:p-6 flex-1 min-w-0">{children}</main>
       </div>
     </div>
   )
