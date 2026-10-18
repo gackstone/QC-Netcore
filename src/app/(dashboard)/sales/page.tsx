@@ -102,7 +102,7 @@ export default function SalesPage() {
     (sale: SaleWithDetails) => {
       const receipt: ReceiptData = {
         invoiceNumber: sale.invoice_number,
-        ticketNumber: sale.invoice_number.replace(/^INV-/, "TKT-"),
+        ticketNumber: sale.ticket_number || sale.invoice_number.replace(/^INV-/, "TKT-"),
         createdAt: sale.created_at,
         cashierName: "Staff",
         customerName: sale.customers?.full_name || "Walk-in Customer",
@@ -128,6 +128,9 @@ export default function SalesPage() {
         branchPhone: branch?.phone,
         receiptHeader: (company as any)?.receipt_header,
         receiptFooter: (company as any)?.receipt_footer,
+        isReprint: true,
+        reprintCount: (sale.reprint_count || 0) + 1,
+        saleId: sale.id,
       }
       setReceiptData(receipt)
       setReceiptOpen(true)
@@ -156,7 +159,7 @@ export default function SalesPage() {
         .is("deleted_at", null)
 
       if (search) {
-        query = query.ilike("invoice_number", `%${search}%`)
+        query = query.or(`invoice_number.ilike.%${search}%,ticket_number.ilike.%${search}%`)
       }
 
       if (statusFilter !== "all") {
@@ -400,7 +403,7 @@ export default function SalesPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                        <th className="pb-3 pr-4">Invoice #</th>
+                        <th className="pb-3 pr-4">Ticket / Ref</th>
                         <th className="pb-3 pr-4">Date</th>
                         <th className="pb-3 pr-4">Customer</th>
                         <th className="pb-3 pr-4 text-right">Items</th>
@@ -424,7 +427,14 @@ export default function SalesPage() {
                             className="group transition-colors hover:bg-muted/50"
                           >
                             <td className="whitespace-nowrap py-3 pr-4 font-medium">
-                              {sale.invoice_number}
+                              <span className="font-mono font-bold text-foreground block">
+                                {sale.ticket_number || sale.invoice_number}
+                              </span>
+                              {sale.ticket_number && (
+                                <span className="font-mono text-[10px] text-muted-foreground block">
+                                  {sale.invoice_number}
+                                </span>
+                              )}
                             </td>
                             <td className="whitespace-nowrap py-3 pr-4 text-muted-foreground">
                               {formatDateTime(sale.created_at)}

@@ -109,7 +109,23 @@ export interface Company {
   tax_rate: number
   created_at: string
   updated_at: string
+  settings?: Json
   deleted_at: string | null
+}
+
+export interface ReceiptSettings {
+  ticket_prefix?: string
+  date_format?: "YYYYMMDD" | "YYMMDD" | "NONE"
+  include_time?: boolean
+  sequence_length?: number
+  paper_size?: "58mm" | "80mm" | "A4"
+  show_logo?: boolean
+  show_pin?: boolean
+  show_cashier?: boolean
+  show_customer?: boolean
+  show_barcode?: boolean
+  receipt_header?: string
+  receipt_footer?: string
 }
 
 export interface Branch {
@@ -272,6 +288,13 @@ export interface Sale {
   notes: string | null
   mpesa_reference: string | null
   kra_timestamp: string | null
+  ticket_number?: string | null
+  idempotency_key?: string | null
+  reprint_count: number
+  parent_sale_id?: string | null
+  void_reason?: string | null
+  voided_at?: string | null
+  voided_by?: string | null
   created_at: string
   updated_at: string
   deleted_at: string | null

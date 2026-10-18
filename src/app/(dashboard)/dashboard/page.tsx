@@ -1,124 +1,128 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { useEffect, useState, useCallback } from "react"
 import { useAuth } from "@/hooks/use-auth"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { formatCurrency, formatDateTime } from "@/lib/utils"
+import { formatCurrency } from "@/lib/utils"
 import {
+  DollarSign,
+  ShoppingCart,
+  Users,
   TrendingUp,
   Package,
-  AlertTriangle,
-  Receipt,
-  ShoppingCart,
-  ArrowUpRight,
-  ArrowDownRight,
+  AlertCircle,
+  RotateCw,
 } from "lucide-react"
 
 interface DashboardStats {
   todaySales: number
   todaySalesChange: number
-  totalProducts: number
-  lowStockCount: number
+  todayOrders: number
+  ordersChange: number
+  customersCount: number
+  customersChange: number
+  profit: number
+  profitMargin: number
   recentTransactions: {
     id: string
-    invoice_number: string
-    total_amount: number
-    payment_method: string
+    invoice: string
+    customer: string
+    total: number
+    payment: string
     status: string
     created_at: string
   }[]
-  lowStockProducts: {
-    id: string
+  topProducts: {
     name: string
-    sku: string
-    min_stock: number
+    amount: number
+    quantity?: number
   }[]
 }
 
 export default function DashboardPage() {
-  const { user, branch } = useAuth()
+  const { user, branch, isLoading: authLoading } = useAuth()
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchStats = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+
+    try {
+      const branchQuery = branch?.id ? `?branch_id=${encodeURIComponent(branch.id)}` : ""
+      const res = await fetch(`/api/dashboard/stats${branchQuery}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      })
+
+      if (!res.ok) {
+        throw new Error(`Failed to load statistics (${res.status})`)
+      }
+
+      const data = await res.json()
+      if (data?.stats) {
+        setStats(data.stats)
+      } else {
+        throw new Error(data?.error || "Invalid response shape")
+      }
+    } catch (err: any) {
+      console.error("Dashboard data fetch error:", err)
+      setError(err?.message || "Failed to load dashboard")
+    } finally {
+      setLoading(false)
+    }
+  }, [branch?.id])
 
   useEffect(() => {
-    if (!user) return
+    // If authentication is still initializing, remain in loading skeleton
+    if (authLoading) return
 
-    async function fetchStats() {
-      const supabase = createClient()
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      const todayIso = today.toISOString()
-
-      const [
-        todaySalesResult,
-        totalProductsResult,
-        lowStockResult,
-        recentSalesResult,
-      ] = await Promise.all([
-        supabase
-          .from("sales")
-          .select("total_amount")
-          .eq("company_id", user!.company_id)
-          .eq("branch_id", branch?.id ?? "")
-          .eq("status", "completed")
-          .gte("created_at", todayIso),
-        supabase
-          .from("products")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", user!.company_id)
-          .is("deleted_at", null),
-        supabase
-          .from("products")
-          .select("id, name, sku, min_stock")
-          .eq("company_id", user!.company_id)
-          .is("deleted_at", null)
-          .eq("track_stock", true),
-        supabase
-          .from("sales")
-          .select("id, invoice_number, total_amount, payment_method, status, created_at")
-          .eq("company_id", user!.company_id)
-          .eq("branch_id", branch?.id ?? "")
-          .order("created_at", { ascending: false })
-          .limit(10),
-      ])
-
-      const todaySalesTotal =
-        todaySalesResult.data?.reduce((sum, s) => sum + (s.total_amount ?? 0), 0) ?? 0
-
-      const lowStockProducts =
-        lowStockResult.data?.filter((p) => {
-          const qty = (p as Record<string, unknown>).current_stock as number | undefined
-          return qty !== undefined && qty <= (p.min_stock ?? 0)
-        }) ?? []
-
-      setStats({
-        todaySales: todaySalesTotal,
-        todaySalesChange: 0,
-        totalProducts: totalProductsResult.count ?? 0,
-        lowStockCount: lowStockProducts.length,
-        recentTransactions: (recentSalesResult.data as DashboardStats["recentTransactions"]) ?? [],
-        lowStockProducts,
-      })
+    // If auth resolved and no user is signed in, stop loading (middleware handles redirect)
+    if (!user) {
       setLoading(false)
+      return
     }
 
     fetchStats()
-  }, [user, branch])
+  }, [authLoading, user, fetchStats])
 
-  if (loading) {
+  if (loading || authLoading) {
     return (
       <div className="space-y-6">
+        <div>
+          <Skeleton className="h-8 w-36 mb-2" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={i}>
-              <CardHeader className="pb-2">
-                <Skeleton className="h-4 w-32" />
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-4 rounded" />
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-2">
                 <Skeleton className="h-8 w-24" />
+                <Skeleton className="h-3 w-32" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader>
+                <Skeleton className="h-5 w-36" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {Array.from({ length: 4 }).map((_, j) => (
+                  <Skeleton key={j} className="h-10 w-full" />
+                ))}
               </CardContent>
             </Card>
           ))}
@@ -127,110 +131,151 @@ export default function DashboardPage() {
     )
   }
 
-  const statCards = [
-    {
-      title: "Today's Sales",
-      value: formatCurrency(stats?.todaySales ?? 0),
-      icon: TrendingUp,
-      change: stats?.todaySalesChange ?? 0,
-      changeLabel: "vs yesterday",
-    },
-    {
-      title: "Total Products",
-      value: (stats?.totalProducts ?? 0).toString(),
-      icon: Package,
-      change: null,
-      changeLabel: "active products",
-    },
-    {
-      title: "Low Stock Alerts",
-      value: (stats?.lowStockCount ?? 0).toString(),
-      icon: AlertTriangle,
-      change: null,
-      changeLabel: "need restocking",
-      alert: (stats?.lowStockCount ?? 0) > 0,
-    },
-    {
-      title: "Recent Transactions",
-      value: (stats?.recentTransactions.length ?? 0).toString(),
-      icon: Receipt,
-      change: null,
-      changeLabel: "today",
-    },
-  ]
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">Overview of your business performance</p>
+        </div>
+
+        <Card className="border-destructive/30 bg-destructive/5">
+          <CardContent className="flex flex-col items-center justify-center py-10 text-center">
+            <AlertCircle className="h-10 w-10 text-destructive mb-3" />
+            <p className="text-sm font-medium mb-1">Unable to load dashboard data</p>
+            <p className="text-xs text-muted-foreground max-w-sm mb-4">{error}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fetchStats()}
+              className="gap-2"
+            >
+              <RotateCw className="h-4 w-4" />
+              Try Again
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const todaySales = stats?.todaySales ?? 0
+  const todaySalesChange = stats?.todaySalesChange ?? 0
+  const todayOrders = stats?.todayOrders ?? 0
+  const ordersChange = stats?.ordersChange ?? 0
+  const customersCount = stats?.customersCount ?? 0
+  const customersChange = stats?.customersChange ?? 0
+  const profit = stats?.profit ?? 0
+  const profitMargin = stats?.profitMargin ?? 0
+  const recentTransactions = stats?.recentTransactions ?? []
+  const topProducts = stats?.topProducts ?? []
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+        <p className="text-sm text-muted-foreground">Overview of your business performance</p>
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((stat) => (
-          <Card key={stat.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {stat.title}
-              </CardTitle>
-              <stat.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stat.value}</div>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                {stat.change !== null && stat.change !== 0 && (
-                  <>
-                    {stat.change > 0 ? (
-                      <ArrowUpRight className="h-3 w-3 text-green-600" />
-                    ) : (
-                      <ArrowDownRight className="h-3 w-3 text-red-600" />
-                    )}
-                    <span
-                      className={
-                        stat.change > 0 ? "text-green-600" : "text-red-600"
-                      }
-                    >
-                      {Math.abs(stat.change)}%
-                    </span>
-                  </>
-                )}
-                <span>{stat.changeLabel}</span>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Today&apos;s Sales</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(todaySales)}</div>
+            <p
+              className={`text-xs ${
+                todaySalesChange > 0
+                  ? "text-green-600"
+                  : todaySalesChange < 0
+                  ? "text-red-600"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {todaySalesChange > 0 ? `+${todaySalesChange}%` : `${todaySalesChange}%`} from yesterday
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Orders</CardTitle>
+            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{todayOrders}</div>
+            <p
+              className={`text-xs ${
+                ordersChange > 0
+                  ? "text-green-600"
+                  : ordersChange < 0
+                  ? "text-red-600"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {ordersChange > 0 ? `+${ordersChange}%` : `${ordersChange}%`} from yesterday
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Customers</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{customersCount}</div>
+            <p
+              className={`text-xs ${
+                customersChange > 0 ? "text-green-600" : "text-muted-foreground"
+              }`}
+            >
+              {customersChange > 0 ? `+${customersChange}% this week` : "registered customers"}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Profit</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(profit)}</div>
+            <p className="text-xs text-green-600">
+              +{profitMargin}% margin
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Receipt className="h-4 w-4" />
-              Recent Transactions
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Recent Transactions</CardTitle>
           </CardHeader>
           <CardContent>
-            {stats?.recentTransactions.length === 0 ? (
+            {recentTransactions.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-                <ShoppingCart className="h-8 w-8 mb-2 opacity-50" />
-                <p className="text-sm">No transactions today</p>
+                <ShoppingCart className="h-8 w-8 mb-2 opacity-40" />
+                <p className="text-sm">No transactions yet today</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {stats?.recentTransactions.map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="flex items-center justify-between rounded-lg border p-3"
-                  >
-                    <div className="space-y-0.5">
-                      <p className="text-sm font-medium">{tx.invoice_number}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDateTime(tx.created_at)}
-                      </p>
+                {recentTransactions.map((sale) => (
+                  <div key={sale.id} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {sale.invoice}
+                      </span>
+                      <span className="font-medium">{sale.customer}</span>
                     </div>
-                    <div className="text-right space-y-0.5">
-                      <p className="text-sm font-semibold">
-                        {formatCurrency(tx.total_amount)}
-                      </p>
-                      <Badge
-                        className="text-[10px] px-1.5 py-0 bg-green-100 text-green-700 border-green-200"
-                      >
-                        {tx.payment_method}
+                    <div className="flex items-center gap-3">
+                      <span className="font-medium">{formatCurrency(sale.total)}</span>
+                      <Badge className="text-[10px] bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800">
+                        {sale.payment}
                       </Badge>
                     </div>
                   </div>
@@ -242,35 +287,25 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4" />
-              Low Stock Products
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Top Products</CardTitle>
           </CardHeader>
           <CardContent>
-            {stats?.lowStockProducts.length === 0 ? (
+            {topProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-                <Package className="h-8 w-8 mb-2 opacity-50" />
-                <p className="text-sm">All products are well stocked</p>
+                <Package className="h-8 w-8 mb-2 opacity-40" />
+                <p className="text-sm">No products sold yet</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {stats?.lowStockProducts.map((product) => (
-                  <div
-                    key={product.id}
-                    className="flex items-center justify-between rounded-lg border p-3"
-                  >
-                    <div className="space-y-0.5">
-                      <p className="text-sm font-medium">{product.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        SKU: {product.sku}
-                      </p>
+                {topProducts.map((p, i) => (
+                  <div key={i} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted">
+                        <Package className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <span className="font-medium">{p.name}</span>
                     </div>
-                    <Badge
-                      className="text-[10px] px-1.5 py-0 bg-red-100 text-red-700 border-red-200"
-                    >
-                      Min: {product.min_stock}
-                    </Badge>
+                    <span className="font-medium">{formatCurrency(p.amount)}</span>
                   </div>
                 ))}
               </div>

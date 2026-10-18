@@ -357,12 +357,20 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <Receipt className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-base">Receipt Customization</CardTitle>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Receipt className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-base">Receipt & Ticket Customization</CardTitle>
+            </div>
+            <Link href="/settings/receipt">
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                <span>Advanced Format & Preview</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
           </div>
           <CardDescription>
-            Customize the header and footer printed on receipts
+            Customize the header, footer, paper dimensions (58mm/80mm/A4), and ticket numbering
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

@@ -162,11 +162,10 @@ export async function POST(request: Request) {
                 value,
                 options: {
                   ...options,
-                  httpOnly: true,
                   secure: isProd,
                   sameSite: "lax",
                   path: "/",
-                  maxAge: maxAgeSeconds,
+                  maxAge: (options?.maxAge as number | undefined) ?? maxAgeSeconds,
                 },
               })
             })

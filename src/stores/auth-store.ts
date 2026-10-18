@@ -15,6 +15,7 @@ interface AuthState {
   setBranch: (branch: Branch | null) => void
   setBranches: (branches: Branch[]) => void
   fetchUserData: (authId: string) => Promise<void>
+  bootstrapAuth: () => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -25,10 +26,32 @@ export const useAuthStore = create<AuthState>((set) => ({
   branches: [],
   isLoading: true,
 
-  setUser: (user) => set({ user }),
+  setUser: (user) => set({ user, ...(user === null ? { isLoading: false } : {}) }),
   setCompany: (company) => set({ company }),
   setBranch: (branch) => set({ branch }),
   setBranches: (branches) => set({ branches }),
+
+  bootstrapAuth: async () => {
+    try {
+      const res = await fetch("/api/auth/me", { credentials: "same-origin" })
+      if (res.ok) {
+        const data = await res.json()
+        if (data?.user) {
+          set({
+            user: data.user,
+            company: data.company,
+            branch: data.branch,
+            branches: data.branches || [],
+            isLoading: false,
+          })
+          return
+        }
+      }
+    } catch (e) {
+      // Fallback
+    }
+    set({ isLoading: false })
+  },
 
   fetchUserData: async (authId: string) => {
     const supabase = createClient()
@@ -102,6 +125,6 @@ export const useAuthStore = create<AuthState>((set) => ({
         // Ignore cache cleanup errors during signout
       }
     }
-    set({ user: null, company: null, branch: null, branches: [] })
+    set({ user: null, company: null, branch: null, branches: [], isLoading: false })
   },
 }))

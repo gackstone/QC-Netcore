@@ -7,28 +7,50 @@ import { useAuthStore } from "@/stores/auth-store"
 
 export function useAuth() {
   const router = useRouter()
-  const { user, company, branch, branches, isLoading, setUser, setCompany, setBranch, setBranches, fetchUserData, signOut } = useAuthStore()
+  const {
+    user,
+    company,
+    branch,
+    branches,
+    isLoading,
+    setUser,
+    setCompany,
+    setBranch,
+    setBranches,
+    fetchUserData,
+    bootstrapAuth,
+    signOut,
+  } = useAuthStore()
   const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
+    let isMounted = true
     const supabase = createClient()
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (session?.user) {
-          await fetchUserData(session.user.id)
-        } else {
-          setUser(null)
-          setCompany(null)
-          setBranch(null)
-          setBranches([])
-        }
-        setInitialized(true)
-      }
-    )
+    bootstrapAuth().finally(() => {
+      if (isMounted) setInitialized(true)
+    })
 
-    return () => subscription.unsubscribe()
-  }, [])
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!isMounted) return
+      if (session?.user) {
+        await fetchUserData(session.user.id)
+      } else if (event === "SIGNED_OUT") {
+        setUser(null)
+        setCompany(null)
+        setBranch(null)
+        setBranches([])
+      }
+      setInitialized(true)
+    })
+
+    return () => {
+      isMounted = false
+      subscription.unsubscribe()
+    }
+  }, [bootstrapAuth, fetchUserData, setUser, setCompany, setBranch, setBranches])
 
   const signIn = useCallback(
     async (email: string, password: string) => {

@@ -217,84 +217,59 @@ export default function POSPage() {
     return sale.id
   }, [items, user, branch, company, getSubtotal, getTaxAmount, getTotal])
 
-  const completeMpesaSale = useCallback(async (saleId: string, mpesaReceipt: string) => {
-    if (!user) return
+  const completeMpesaSale = useCallback(async (_saleId: string, mpesaReceipt: string) => {
+    if (!user || !branch || !company) return
 
     setProcessing(true)
 
     try {
-      const supabase = createClient()
-
-      const { error: updateError } = await supabase
-        .from("sales")
-        .update({
-          status: "completed",
-          amount_paid: getTotal(TAX_RATE),
-          mpesa_reference: mpesaReceipt,
-        })
-        .eq("id", saleId)
-
-      if (updateError) throw updateError
-
-      for (const item of items) {
-        if (item.product.track_stock) {
-          await supabase.from("stock_movements").insert({
-            company_id: user.company_id,
-            branch_id: branch!.id,
-            product_id: item.product.id,
-            type: "sale",
-            quantity: -item.quantity,
-            reference_type: "sale",
-            reference_id: saleId,
-            performed_by: user.id,
-          })
-        }
-      }
-
-      const invNum = pendingInvoiceRef.current || `INV-${Date.now()}`
-      const receiptData: ReceiptData = {
-        invoiceNumber: invNum,
-        ticketNumber: invNum.replace(/^INV-/, "TKT-"),
-        createdAt: new Date(),
-        cashierName: user.full_name || user.email,
-        customerName: "Walk-in Customer",
-        items: items.map((i) => ({
-          name: i.product.name,
-          quantity: i.quantity,
-          unitPrice: i.product.unit_price,
-          total: i.total,
+      const idempotencyKey = crypto.randomUUID()
+      const checkoutPayload = {
+        branch_id: branch.id,
+        items: items.map((item) => ({
+          product_id: item.product.id,
+          product_name: item.product.name,
+          quantity: item.quantity,
+          unit_price: item.product.unit_price,
+          cost_price: item.product.cost_price,
+          tax_rate: item.product.tax_rate,
+          discount_amount: item.discount,
+          total: item.total,
+          product: { track_stock: item.product.track_stock },
         })),
-        subtotal: getSubtotal(),
-        taxAmount: getTaxAmount(TAX_RATE),
-        discountAmount: 0,
-        totalAmount: getTotal(TAX_RATE),
-        paymentMethod: "mpesa",
-        amountPaid: getTotal(TAX_RATE),
-        changeAmount: 0,
-        mpesaReference: mpesaReceipt,
-        companyName: company?.name,
-        companyPhone: company?.phone,
-        companyEmail: company?.email,
-        branchName: branch?.name,
-        branchAddress: branch?.address,
-        branchPhone: branch?.phone,
-        receiptHeader: (company as any)?.receipt_header,
-        receiptFooter: (company as any)?.receipt_footer,
+        payment_method: "mpesa",
+        mpesa_reference: mpesaReceipt,
+        amount_paid: getTotal(TAX_RATE),
+        change_amount: 0,
+        idempotency_key: idempotencyKey,
       }
 
-      toast.success(`Sale completed! ${invNum}`)
-      setCurrentReceipt(receiptData)
+      const res = await fetch("/api/pos/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(checkoutPayload),
+      })
+
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "M-Pesa checkout failed")
+      }
+
+      const ticketRef = data.receipt?.ticketNumber || data.sale?.ticket_number || "Sale Completed"
+      toast.success(`Sale completed! Ticket: ${ticketRef}`)
+      setCurrentReceipt(data.receipt)
       setReceiptOpen(true)
       clearCart()
       pendingInvoiceRef.current = null
       setPendingSaleId(null)
-    } catch (error) {
+    } catch (error: any) {
       console.error("Sale completion error:", error)
-      toast.error("Payment received but failed to complete sale. Please check sales history.")
+      toast.error(error.message || "Payment received but failed to complete sale")
     } finally {
       setProcessing(false)
     }
-  }, [items, user, branch, company, getTotal, getSubtotal, getTaxAmount, clearCart])
+  }, [items, user, branch, company, getTotal, clearCart])
 
   const createSale = useCallback(async () => {
     if (!user || !branch || !company) return
@@ -303,104 +278,50 @@ export default function POSPage() {
     setProcessing(true)
 
     try {
-      const supabase = createClient()
-      const subtotal = getSubtotal()
-      const taxAmount = getTaxAmount(TAX_RATE)
-      const total = getTotal(TAX_RATE)
-      const invoiceNumber = generateInvoiceNumber("INV")
-
-      const { data: sale, error: saleError } = await supabase
-        .from("sales")
-        .insert({
-          company_id: user.company_id,
-          branch_id: branch.id,
-          user_id: user.id,
-          invoice_number: invoiceNumber,
-          status: "completed",
-          payment_method: paymentMethod,
-          subtotal,
-          tax_amount: taxAmount,
-          discount_amount: 0,
-          total_amount: total,
-          amount_paid: total,
-          change_amount: 0,
-        })
-        .select()
-        .single()
-
-      if (saleError) throw saleError
-
-      const saleItems = items.map((item) => ({
-        sale_id: sale.id,
-        product_id: item.product.id,
-        product_name: item.product.name,
-        quantity: item.quantity,
-        unit_price: item.product.unit_price,
-        cost_price: item.product.cost_price,
-        tax_rate: item.product.tax_rate,
-        discount_amount: item.discount,
-        total: item.total,
-      }))
-
-      const { error: itemsError } = await supabase.from("sale_items").insert(saleItems)
-
-      if (itemsError) throw itemsError
-
-      for (const item of items) {
-        if (item.product.track_stock) {
-          await supabase.from("stock_movements").insert({
-            company_id: user.company_id,
-            branch_id: branch.id,
-            product_id: item.product.id,
-            type: "sale",
-            quantity: -item.quantity,
-            reference_type: "sale",
-            reference_id: sale.id,
-            performed_by: user.id,
-          })
-        }
-      }
-
-      const receiptData: ReceiptData = {
-        invoiceNumber,
-        ticketNumber: invoiceNumber.replace(/^INV-/, "TKT-"),
-        createdAt: new Date(),
-        cashierName: user.full_name || user.email,
-        customerName: "Walk-in Customer",
-        items: items.map((i) => ({
-          name: i.product.name,
-          quantity: i.quantity,
-          unitPrice: i.product.unit_price,
-          total: i.total,
+      const idempotencyKey = crypto.randomUUID()
+      const checkoutPayload = {
+        branch_id: branch.id,
+        items: items.map((item) => ({
+          product_id: item.product.id,
+          product_name: item.product.name,
+          quantity: item.quantity,
+          unit_price: item.product.unit_price,
+          cost_price: item.product.cost_price,
+          tax_rate: item.product.tax_rate,
+          discount_amount: item.discount,
+          total: item.total,
+          product: { track_stock: item.product.track_stock },
         })),
-        subtotal,
-        taxAmount,
-        discountAmount: 0,
-        totalAmount: total,
-        paymentMethod,
-        amountPaid: total,
-        changeAmount: 0,
-        companyName: company?.name,
-        companyPhone: company?.phone,
-        companyEmail: company?.email,
-        branchName: branch?.name,
-        branchAddress: branch?.address,
-        branchPhone: branch?.phone,
-        receiptHeader: (company as any)?.receipt_header,
-        receiptFooter: (company as any)?.receipt_footer,
+        payment_method: paymentMethod,
+        amount_paid: getTotal(TAX_RATE),
+        change_amount: 0,
+        idempotency_key: idempotencyKey,
       }
 
-      toast.success(`Sale completed! ${invoiceNumber}`)
-      setCurrentReceipt(receiptData)
+      const res = await fetch("/api/pos/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(checkoutPayload),
+      })
+
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Checkout failed")
+      }
+
+      const ticketRef = data.receipt?.ticketNumber || data.sale?.ticket_number || "Sale Completed"
+      toast.success(`Sale completed! Ticket: ${ticketRef}`)
+      setCurrentReceipt(data.receipt)
       setReceiptOpen(true)
       clearCart()
-    } catch (error) {
+    } catch (error: any) {
       console.error("Sale error:", error)
-      toast.error("Failed to complete sale")
+      toast.error(error.message || "Failed to complete sale")
     } finally {
       setProcessing(false)
     }
-  }, [items, user, branch, company, paymentMethod, getSubtotal, getTaxAmount, getTotal, clearCart])
+  }, [items, user, branch, company, paymentMethod, getTotal, clearCart])
 
   const handleCompleteSale = useCallback(async () => {
     if (items.length === 0) {

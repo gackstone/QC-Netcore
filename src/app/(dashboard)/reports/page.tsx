@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useAuth } from "@/hooks/use-auth"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   Select,
@@ -25,7 +26,9 @@ import {
   CreditCard,
   BarChart3,
   Loader2,
+  PackageCheck,
 } from "lucide-react"
+import { ProductsSoldTable } from "@/components/reports/products-sold-table"
 
 interface SalesSummary {
   period: string
@@ -67,6 +70,7 @@ const PERIOD_OPTIONS = [
 
 export default function ReportsPage() {
   const { company, branch } = useAuth()
+  const [activeTab, setActiveTab] = useState<"products_sold" | "overview">("products_sold")
   const [loading, setLoading] = useState(true)
   const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("daily")
 
@@ -258,18 +262,39 @@ export default function ReportsPage() {
   const maxSalesValue = Math.max(...salesSummary.map((s) => s.total), 1)
   const maxExpenseValue = Math.max(...expenseBreakdown.map((e) => e.total), 1)
 
-  if (loading) {
-    return (
+  return (
+    <div className="space-y-6">
+      {/* Report Category Tabs */}
+      <div className="flex items-center gap-2 border-b pb-3">
+        <Button
+          variant={activeTab === "products_sold" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("products_sold")}
+          className="gap-2 text-xs font-semibold"
+        >
+          <PackageCheck className="h-4 w-4" />
+          <span>Successful Products Sold</span>
+        </Button>
+        <Button
+          variant={activeTab === "overview" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setActiveTab("overview")}
+          className="gap-2 text-xs font-semibold"
+        >
+          <BarChart3 className="h-4 w-4" />
+          <span>Overview & Analytics</span>
+        </Button>
+      </div>
+
+      {activeTab === "products_sold" ? (
+        <ProductsSoldTable />
+      ) : loading ? (
         <div className="flex items-center justify-center py-24">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
-    )
-  }
-
-  return (
-    <>
-      <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      ) : (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -574,6 +599,7 @@ export default function ReportsPage() {
           </CardContent>
         </Card>
       </div>
-    </>
+      )}
+    </div>
   )
 }

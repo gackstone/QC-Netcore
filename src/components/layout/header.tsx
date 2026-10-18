@@ -70,49 +70,52 @@ export function Header({ onMenuClick, title }: HeaderProps) {
         </Button>
 
         {/* User Profile Menu with Logout Button */}
-        {user && (
-          <div className="relative" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => setProfileMenuOpen((prev) => !prev)}
-              aria-label="Open profile menu"
-              aria-expanded={profileMenuOpen}
-              className="flex h-11 items-center gap-2 rounded-xl px-2 hover:bg-accent transition-colors cursor-pointer"
-            >
-              <Avatar className="h-8 w-8">
-                <AvatarFallback className="text-xs bg-primary text-primary-foreground">
-                  {getInitials(
-                    user.full_name.split(" ")[0],
-                    user.full_name.split(" ").slice(1).join(" ")
-                  )}
-                </AvatarFallback>
-              </Avatar>
-              <span className="hidden md:inline text-xs font-medium max-w-[120px] truncate">
-                {user.full_name}
-              </span>
-            </button>
+        {user && (() => {
+          const displayName = user.full_name || user.email || "User"
+          const nameParts = displayName.split(" ")
+          const firstName = nameParts[0] || "U"
+          const lastName = nameParts.slice(1).join(" ") || ""
 
-            {profileMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-60 rounded-xl border bg-popover p-2 text-popover-foreground shadow-xl z-50"
+          return (
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                aria-label="Open profile menu"
+                aria-expanded={profileMenuOpen}
+                className="flex h-11 items-center gap-2 rounded-xl px-2 hover:bg-accent transition-colors cursor-pointer"
               >
-                <div className="px-3 py-2 border-b mb-1">
-                  <p className="text-sm font-semibold truncate">{user.full_name}</p>
-                  <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                  <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 font-semibold capitalize text-secondary-foreground">
-                      <UserIcon className="h-3 w-3" />
-                      {user.role}
-                    </span>
-                    {company && (
-                      <span className="inline-flex items-center gap-1 truncate">
-                        <Store className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{company.name}</span>
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+                    {getInitials(firstName, lastName)}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="hidden md:inline text-xs font-medium max-w-[120px] truncate">
+                  {displayName}
+                </span>
+              </button>
+
+              {profileMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-60 rounded-xl border bg-popover p-2 text-popover-foreground shadow-xl z-50"
+                >
+                  <div className="px-3 py-2 border-b mb-1">
+                    <p className="text-sm font-semibold truncate">{displayName}</p>
+                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                    <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 font-semibold capitalize text-secondary-foreground">
+                        <UserIcon className="h-3 w-3" />
+                        {user.role}
                       </span>
-                    )}
+                      {company && (
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <Store className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{company.name}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
                 <button
                   type="button"
                   role="menuitem"
@@ -128,7 +131,8 @@ export function Header({ onMenuClick, title }: HeaderProps) {
               </div>
             )}
           </div>
-        )}
+        )
+      })()}
       </div>
     </header>
   )
