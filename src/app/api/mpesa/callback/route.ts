@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
 import type { StkCallbackResult } from "@/lib/integrations/mpesa"
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
-
 export async function POST(request: Request) {
+  const supabaseAdmin = getSupabaseAdmin()
+
   try {
     const body: StkCallbackResult = await request.json()
     const callback = body.Body?.stkCallback

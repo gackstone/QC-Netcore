@@ -1,16 +1,13 @@
-import { createClient } from "@supabase/supabase-js"
 import { NextResponse } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 const ROLES_THAT_CAN_BE_ASSIGNED = ["manager", "cashier", "viewer"] as const
 const ROLES_THAT_CAN_CREATE_USERS = ["owner", "admin"] as const
 
 export async function POST(request: Request) {
+  const supabaseAdmin = getSupabaseAdmin()
+
   try {
     const supabase = await createServerSupabaseClient()
 
