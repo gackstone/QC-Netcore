@@ -19,7 +19,9 @@ import {
   Globe,
   Smartphone,
   ArrowRight,
+  Palette,
 } from "lucide-react"
+import { ThemeSegmented } from "@/components/theme/theme-toggle"
 import Link from "next/link"
 import toast from "react-hot-toast"
 
@@ -193,6 +195,28 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </Link>
+
+      {/* Appearance & Theme Settings */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-2">
+            <Palette className="h-5 w-5 text-primary" />
+            <CardTitle className="text-base">Appearance & Theme</CardTitle>
+          </div>
+          <CardDescription>
+            Choose your preferred theme mode. System mode automatically syncs with your device settings.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-muted/40 border">
+            <div>
+              <p className="text-sm font-medium">Theme Mode</p>
+              <p className="text-xs text-muted-foreground">Select Light, Dark, or System preference</p>
+            </div>
+            <ThemeSegmented />
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

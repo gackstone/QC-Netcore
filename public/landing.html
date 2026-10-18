@@ -2159,24 +2159,56 @@ const sunIcon = document.getElementById('sunIcon');
 const moonIcon = document.getElementById('moonIcon');
 const html = document.documentElement;
 
-function setTheme(theme) {
-  html.setAttribute('data-theme', theme);
-  localStorage.setItem('quantum-theme', theme);
-  if (theme === 'light') {
-    sunIcon.style.display = 'none';
-    moonIcon.style.display = 'block';
+function resolveThemeValue(t) {
+  if (t === 'light' || t === 'dark') return t;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function setTheme(theme, save) {
+  const resolved = resolveThemeValue(theme);
+  html.setAttribute('data-theme', resolved);
+  if (resolved === 'dark') {
+    html.classList.add('dark');
   } else {
-    sunIcon.style.display = 'block';
-    moonIcon.style.display = 'none';
+    html.classList.remove('dark');
+  }
+  html.style.colorScheme = resolved;
+  if (save !== false) {
+    localStorage.setItem('quantum-theme', theme);
+  }
+  if (resolved === 'light') {
+    if (sunIcon) sunIcon.style.display = 'none';
+    if (moonIcon) moonIcon.style.display = 'block';
+  } else {
+    if (sunIcon) sunIcon.style.display = 'block';
+    if (moonIcon) moonIcon.style.display = 'none';
   }
 }
 
-const savedTheme = localStorage.getItem('quantum-theme') || 'dark';
-setTheme(savedTheme);
+const savedTheme = localStorage.getItem('quantum-theme') || 'system';
+setTheme(savedTheme, false);
 
-themeToggle.addEventListener('click', function() {
-  const current = html.getAttribute('data-theme');
-  setTheme(current === 'dark' ? 'light' : 'dark');
+if (themeToggle) {
+  themeToggle.addEventListener('click', function() {
+    const current = html.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    setTheme(next, true);
+  });
+}
+
+// Multi-tab storage sync
+window.addEventListener('storage', function(e) {
+  if (e.key === 'quantum-theme' && e.newValue) {
+    setTheme(e.newValue, false);
+  }
+});
+
+// OS preference change listener when on system
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
+  const current = localStorage.getItem('quantum-theme') || 'system';
+  if (current === 'system') {
+    setTheme('system', false);
+  }
 });
 
 // ===== NAV SCROLL =====

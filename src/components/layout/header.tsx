@@ -7,6 +7,7 @@ import { useOfflineStore } from "@/stores/offline-store"
 import { getInitials } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Menu, Wifi, WifiOff, Bell, LogOut, User as UserIcon, Store } from "lucide-react"
+import { ThemeToggle, ThemeSegmented } from "@/components/theme/theme-toggle"
 
 interface HeaderProps {
   onMenuClick: () => void
@@ -65,9 +66,10 @@ export function Header({ onMenuClick, title }: HeaderProps) {
             {isOnline ? "Online" : "Offline"}
           </span>
         </div>
-        <Button variant="ghost" size="icon" className="h-11 w-11">
+        <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl">
           <Bell className="h-4 w-4" />
         </Button>
+        <ThemeToggle />
 
         {/* User Profile Menu with Logout Button */}
         {user && (() => {
@@ -86,7 +88,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
                 className="flex h-11 items-center gap-2 rounded-xl px-2 hover:bg-accent transition-colors cursor-pointer"
               >
                 <Avatar className="h-8 w-8">
-                  <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+                  <AvatarFallback className="text-xs bg-primary text-primary-foreground font-semibold">
                     {getInitials(firstName, lastName)}
                   </AvatarFallback>
                 </Avatar>
@@ -98,7 +100,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
               {profileMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 w-60 rounded-xl border bg-popover p-2 text-popover-foreground shadow-xl z-50"
+                  className="absolute right-0 mt-2 w-64 rounded-xl border bg-popover p-2 text-popover-foreground shadow-xl z-50 animate-in fade-in-0 zoom-in-95"
                 >
                   <div className="px-3 py-2 border-b mb-1">
                     <p className="text-sm font-semibold truncate">{displayName}</p>
@@ -116,6 +118,14 @@ export function Header({ onMenuClick, title }: HeaderProps) {
                       )}
                     </div>
                   </div>
+
+                  <div className="px-2 py-1.5 border-b mb-1">
+                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+                      Appearance
+                    </p>
+                    <ThemeSegmented className="w-full justify-between" />
+                  </div>
+
                 <button
                   type="button"
                   role="menuitem"
@@ -123,7 +133,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
                     setProfileMenuOpen(false)
                     signOut()
                   }}
-                  className="flex w-full min-h-[44px] items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                  className="flex w-full min-h-[40px] items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>Sign Out</span>

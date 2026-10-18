@@ -15,6 +15,7 @@ import {
   Receipt, ShoppingBag, CreditCard, BarChart3, UserCog, Settings,
   ChevronLeft, Menu, LogOut, RotateCcw,
 } from "lucide-react"
+import { ThemeToggle } from "@/components/theme/theme-toggle"
 
 const NAV_ITEMS = [
   { label: "Dashboard", href: "/demo", icon: LayoutDashboard },
@@ -140,6 +141,7 @@ export default function DemoLayout({ children }: DemoLayoutProps) {
             <span className="text-sm font-medium">Quantum Electronics</span>
             <span className="text-xs text-muted-foreground">/ Main Branch</span>
           </div>
+          <ThemeToggle />
           <Badge className="text-[10px] bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">
             DEMO MODE
           </Badge>
