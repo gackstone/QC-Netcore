@@ -1286,51 +1286,10 @@ revealElements.forEach(function(el) { revealObserver.observe(el); });
   render();
 })();
 
-// ===== PWA SERVICE WORKER & CUSTOM INSTALL BANNER =====
+// ===== PWA SERVICE WORKER =====
 (function() {
-  var deferredPrompt = null;
-  var dismissed = false;
-
-  function isStandalone() {
-    return window.matchMedia('(display-mode: standalone)').matches ||
-           window.matchMedia('(display-mode: fullscreen)').matches ||
-           Boolean(window.navigator.standalone);
-  }
-
-  function isIOSDevice() {
-    var ua = window.navigator.userAgent || '';
-    return /iPad|iPhone|iPod/.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
-  }
-
   var style = document.createElement('style');
   style.textContent = [
-    '@keyframes qcSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }',
-    '.qc-pwa-banner {',
-    '  position: fixed; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));',
-    '  z-index: 9999; width: calc(100vw - 32px); max-width: 360px; border-radius: 14px;',
-    '  background: var(--surface); border: 1px solid var(--border); padding: 16px;',
-    '  color: var(--text); box-shadow: var(--shadow);',
-    '  animation: qcSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1); display: none;',
-    '  font-family: var(--font);',
-    '}',
-    '@media (max-width: 768px) { .qc-pwa-banner { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }',
-    '.qc-pwa-row { display: flex; align-items: flex-start; gap: 14px; }',
-    '.qc-pwa-icon { width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; }',
-    '.qc-pwa-body { flex: 1; min-width: 0; }',
-    '.qc-pwa-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; color: var(--text); }',
-    '.qc-pwa-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }',
-    '.qc-pwa-btn {',
-    '  margin-top: 10px; min-height: 40px; padding: 8px 18px; border-radius: 9px;',
-    '  background: var(--gradient); color: #fff; font-size: 13px; font-weight: 600;',
-    '  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border: none;',
-    '  font-family: var(--font);',
-    '}',
-    '.qc-pwa-ios { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-light); font-size: 11.5px; color: var(--text-secondary); }',
-    '.qc-pwa-close {',
-    '  width: 44px; height: 44px; margin: -6px -6px 0 0; border-radius: 9px;',
-    '  display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; background: transparent; border: none;',
-    '}',
-    '.qc-pwa-close:hover { background: var(--surface-light); color: var(--text); }',
     '.qc-pwa-toast {',
     '  position: fixed; top: 16px; right: 16px; z-index: 10000; border-radius: 10px;',
     '  background: var(--surface); border: 1px solid var(--border); padding: 10px 14px;',
@@ -1339,72 +1298,6 @@ revealElements.forEach(function(el) { revealObserver.observe(el); });
     '}'
   ].join('\n');
   document.head.appendChild(style);
-
-  var banner = document.createElement('aside');
-  banner.className = 'qc-pwa-banner';
-  banner.setAttribute('aria-label', 'Install QC POS App');
-  banner.innerHTML = [
-    '<div class="qc-pwa-row">',
-    '  <img src="/icons/icon-192x192.png" alt="QC POS" class="qc-pwa-icon" width="48" height="48">',
-    '  <div class="qc-pwa-body">',
-    '    <div class="qc-pwa-title">Install QC POS</div>',
-    '    <div class="qc-pwa-desc">Get faster access and work offline</div>',
-    '    <div id="qcPwaActionWrap"></div>',
-    '  </div>',
-    '  <button type="button" class="qc-pwa-close" id="qcPwaClose" aria-label="Close install banner">&#x2715;</button>',
-    '</div>'
-  ].join('');
-  document.body.appendChild(banner);
-
-  var actionWrap = document.getElementById('qcPwaActionWrap');
-  var closeBtn = document.getElementById('qcPwaClose');
-
-  function updateBannerUI() {
-    if (isStandalone() || dismissed) {
-      banner.style.display = 'none';
-      return;
-    }
-    if (deferredPrompt) {
-      actionWrap.innerHTML = '<button type="button" class="qc-pwa-btn" id="qcPwaInstallBtn">Install</button>';
-      var installBtn = document.getElementById('qcPwaInstallBtn');
-      if (installBtn) {
-        installBtn.addEventListener('click', function() {
-          if (!deferredPrompt) return;
-          deferredPrompt.prompt();
-          deferredPrompt.userChoice.then(function(choice) {
-            if (choice.outcome === 'accepted') {
-              deferredPrompt = null;
-              banner.style.display = 'none';
-            }
-          });
-        });
-      }
-      banner.style.display = 'block';
-    } else if (isIOSDevice()) {
-      actionWrap.innerHTML = '<div class="qc-pwa-ios">Tap Share, then Add to Home Screen</div>';
-      banner.style.display = 'block';
-    } else {
-      banner.style.display = 'none';
-    }
-  }
-
-  closeBtn.addEventListener('click', function() {
-    dismissed = true;
-    banner.style.display = 'none';
-  });
-
-  window.addEventListener('beforeinstallprompt', function(e) {
-    e.preventDefault();
-    deferredPrompt = e;
-    updateBannerUI();
-  });
-
-  window.addEventListener('appinstalled', function() {
-    deferredPrompt = null;
-    banner.style.display = 'none';
-  });
-
-  updateBannerUI();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function() {

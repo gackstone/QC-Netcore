@@ -22,12 +22,21 @@ declare global {
   }
 }
 
+const INSTALL_SEEN_KEY = "qc-pwa-install-seen"
+
 export function PwaProvider() {
   const pathname = usePathname()
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [isIOS, setIsIOS] = useState(false)
   const [isStandalone, setIsStandalone] = useState(true) // Default true until client check
-  const [dismissedInSession, setDismissedInSession] = useState(false)
+  const [dismissedInSession, setDismissedInSession] = useState(() => {
+    if (typeof window === "undefined") return false
+    try {
+      return window.localStorage.getItem(INSTALL_SEEN_KEY) === "1"
+    } catch {
+      return false
+    }
+  })
   const [installing, setInstalling] = useState(false)
   const [isInputFocused, setIsInputFocused] = useState(false)
   const [updateRegistration, setUpdateRegistration] = useState<ServiceWorkerRegistration | null>(null)
@@ -237,6 +246,16 @@ export function PwaProvider() {
 
   const showInstallBanner =
     !onAuthRoute && !isStandalone && !dismissedInSession && !isInputFocused && (Boolean(deferredPrompt) || isIOS)
+
+  // Show the install banner at most once per browser: persist as soon as it appears
+  useEffect(() => {
+    if (!showInstallBanner) return
+    try {
+      window.localStorage.setItem(INSTALL_SEEN_KEY, "1")
+    } catch {
+      // LocalStorage quota or privacy mode
+    }
+  }, [showInstallBanner])
 
   return (
     <>
