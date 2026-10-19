@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useRef } from "react"
+import { usePathname } from "next/navigation"
 import { X, Download, Share, RefreshCw } from "lucide-react"
 
 interface BeforeInstallPromptEvent extends Event {
@@ -22,6 +23,7 @@ declare global {
 }
 
 export function PwaProvider() {
+  const pathname = usePathname()
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [isIOS, setIsIOS] = useState(false)
   const [isStandalone, setIsStandalone] = useState(true) // Default true until client check
@@ -226,8 +228,15 @@ export function PwaProvider() {
     }
   }, [updateRegistration])
 
+  const onAuthRoute =
+    pathname === "/login" ||
+    pathname === "/setup" ||
+    pathname.startsWith("/forgot-password") ||
+    pathname.startsWith("/reset-password") ||
+    pathname.startsWith("/verify-email")
+
   const showInstallBanner =
-    !isStandalone && !dismissedInSession && !isInputFocused && (Boolean(deferredPrompt) || isIOS)
+    !onAuthRoute && !isStandalone && !dismissedInSession && !isInputFocused && (Boolean(deferredPrompt) || isIOS)
 
   return (
     <>
