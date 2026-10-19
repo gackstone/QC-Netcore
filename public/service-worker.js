@@ -1,4 +1,4 @@
-const CACHE_VERSION = "qc-pos-v2";
+const CACHE_VERSION = "qc-pos-v3";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
@@ -10,6 +10,8 @@ const PRECACHE_URLS = [
   "/offline.html",
   "/manifest.webmanifest",
   "/apple-touch-icon.png",
+  "/favicon.ico",
+  "/logo.png",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
   "/icons/icon-maskable-512x512.png",
