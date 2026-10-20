@@ -1,8 +1,50 @@
 import { NextResponse } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
-import { initiateStkPush, generatePaymentReference } from "@/lib/integrations/payhero"
+import {
+  initiateStkPush,
+  generatePaymentReference,
+  PayHeroError,
+} from "@/lib/integrations/payhero"
 import { formatPhoneNumber } from "@/lib/integrations/mpesa"
+import { rateLimit } from "@/lib/payments/rate-limit"
+
+// PayHero blocks an account after 10 successive failed STK pushes for the
+// same phone number — rate limit aggressively before PayHero ever sees them.
+const PHONE_LIMIT = { max: 3, windowMs: 60_000 }
+const COMPANY_LIMIT = { max: 20, windowMs: 60_000 }
+
+function mapPayHeroError(error: PayHeroError): { status: number; message: string } {
+  switch (error.code) {
+    case "CONFIG_MISSING":
+      return {
+        status: 503,
+        message:
+          "Payments are not configured yet. Add your PayHero credentials in Settings > Payments.",
+      }
+    case "CONNECTION_ERROR":
+    case "CONNECTION_DECRYPT_ERROR":
+    case "CONNECTION_LOOKUP_FAILED":
+      return { status: 502, message: error.message }
+    case "INVALID_PHONE":
+      return { status: 400, message: error.message }
+    case "PAYHERO_TIMEOUT":
+      return { status: 504, message: error.message }
+    case "PAYHERO_UNREACHABLE":
+      return { status: 502, message: error.message }
+    case "PAYHERO_AUTH_ERROR":
+      return {
+        status: 502,
+        message: "PayHero rejected your API credentials. Reconnect your account in Settings > Payments.",
+      }
+    case "STK_PUSH_REJECTED":
+    case "STK_PUSH_ERROR":
+    case "PAYHERO_HTTP_ERROR":
+      return { status: 502, message: error.message }
+    default:
+      return { status: 502, message: "Payment provider request failed. Please try again." }
+  }
+}
 
 export async function POST(request: Request) {
   const supabaseAdmin = getSupabaseAdmin()
@@ -40,7 +82,7 @@ export async function POST(request: Request) {
       )
     }
 
-    if (typeof amount !== "number" || amount <= 0) {
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: "Amount must be a positive number" }, { status: 400 })
     }
 
@@ -51,6 +93,32 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Invalid phone number. Use format 07XXXXXXXX or +254XXXXXXXXX" },
         { status: 400 }
+      )
+    }
+
+    const phoneLimit = rateLimit(
+      `stk-phone:${callerProfile.company_id}:${formattedPhone}`,
+      PHONE_LIMIT
+    )
+    if (!phoneLimit.ok) {
+      return NextResponse.json(
+        {
+          error: `Too many payment attempts for this number. Please wait ${phoneLimit.retryAfterSeconds} seconds and try again.`,
+        },
+        { status: 429, headers: { "Retry-After": String(phoneLimit.retryAfterSeconds) } }
+      )
+    }
+
+    const companyLimit = rateLimit(
+      `stk-company:${callerProfile.company_id}`,
+      COMPANY_LIMIT
+    )
+    if (!companyLimit.ok) {
+      return NextResponse.json(
+        {
+          error: `Too many payment attempts right now. Please wait ${companyLimit.retryAfterSeconds} seconds and try again.`,
+        },
+        { status: 429, headers: { "Retry-After": String(companyLimit.retryAfterSeconds) } }
       )
     }
 
@@ -123,13 +191,27 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Sale is already completed" }, { status: 400 })
       }
 
+      if (sale.status !== "pending") {
+        return NextResponse.json({ error: "Sale is no longer open for payment" }, { status: 400 })
+      }
+
+      // The STK push must charge exactly what the sale totals — never trust
+      // the client-supplied amount for a linked sale.
+      const saleTotal = Number(sale.total_amount)
+      if (!Number.isFinite(saleTotal) || Math.abs(saleTotal - amount) > 0.01) {
+        return NextResponse.json(
+          { error: "Amount does not match the sale total. Refresh and try again." },
+          { status: 400 }
+        )
+      }
+
       const { data: existingPayment } = await supabaseAdmin
         .from("payment_transactions")
         .select("id, status")
         .eq("sale_id", sale_id)
         .in("status", ["pending", "processing"])
         .limit(1)
-        .single()
+        .maybeSingle()
 
       if (existingPayment) {
         return NextResponse.json(
@@ -144,12 +226,27 @@ export async function POST(request: Request) {
       sale_id || callerProfile.id
     )
 
-    const payheroResponse = await initiateStkPush(
-      channel.payhero_channel_id,
-      amount,
-      formattedPhone,
-      externalReference
-    )
+    let payheroResponse: Awaited<ReturnType<typeof initiateStkPush>>
+    try {
+      payheroResponse = await initiateStkPush(
+        channel.payhero_channel_id,
+        amount,
+        formattedPhone,
+        externalReference,
+        callerProfile.company_id
+      )
+    } catch (error) {
+      if (error instanceof PayHeroError) {
+        console.error(`STK push failed [${error.code}]:`, error.message)
+        const mapped = mapPayHeroError(error)
+        return NextResponse.json({ error: mapped.message }, { status: mapped.status })
+      }
+      console.error("STK push failed with unexpected error:", error)
+      return NextResponse.json(
+        { error: "Payment provider request failed. Please try again." },
+        { status: 502 }
+      )
+    }
 
     const { data: transaction, error: insertError } = await supabaseAdmin
       .from("payment_transactions")
@@ -184,9 +281,7 @@ export async function POST(request: Request) {
       message: "STK Push sent to customer's phone",
     })
   } catch (error) {
-    if (error instanceof Error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
+    console.error("STK push route error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

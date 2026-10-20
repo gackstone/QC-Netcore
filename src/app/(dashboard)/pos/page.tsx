@@ -217,59 +217,18 @@ export default function POSPage() {
     return sale.id
   }, [items, user, branch, company, getSubtotal, getTaxAmount, getTotal])
 
-  const completeMpesaSale = useCallback(async (_saleId: string, mpesaReceipt: string) => {
-    if (!user || !branch || !company) return
-
-    setProcessing(true)
-
+  const cancelPendingSale = useCallback(async (saleId: string) => {
     try {
-      const idempotencyKey = crypto.randomUUID()
-      const checkoutPayload = {
-        branch_id: branch.id,
-        items: items.map((item) => ({
-          product_id: item.product.id,
-          product_name: item.product.name,
-          quantity: item.quantity,
-          unit_price: item.product.unit_price,
-          cost_price: item.product.cost_price,
-          tax_rate: item.product.tax_rate,
-          discount_amount: item.discount,
-          total: item.total,
-          product: { track_stock: item.product.track_stock },
-        })),
-        payment_method: "mpesa",
-        mpesa_reference: mpesaReceipt,
-        amount_paid: getTotal(TAX_RATE),
-        change_amount: 0,
-        idempotency_key: idempotencyKey,
-      }
-
-      const res = await fetch("/api/pos/checkout", {
+      await fetch("/api/pos/pending-sale", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify(checkoutPayload),
+        body: JSON.stringify({ sale_id: saleId }),
       })
-
-      const data = await res.json()
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "M-Pesa checkout failed")
-      }
-
-      const ticketRef = data.receipt?.ticketNumber || data.sale?.ticket_number || "Sale Completed"
-      toast.success(`Sale completed! Ticket: ${ticketRef}`)
-      setCurrentReceipt(data.receipt)
-      setReceiptOpen(true)
-      clearCart()
-      pendingInvoiceRef.current = null
-      setPendingSaleId(null)
-    } catch (error: any) {
-      console.error("Sale completion error:", error)
-      toast.error(error.message || "Payment received but failed to complete sale")
-    } finally {
-      setProcessing(false)
+    } catch {
+      // Best-effort cleanup — a stale pending sale is harmless.
     }
-  }, [items, user, branch, company, getTotal, clearCart])
+  }, [])
 
   const createSale = useCallback(async () => {
     if (!user || !branch || !company) return
@@ -347,17 +306,33 @@ export default function POSPage() {
     createSale()
   }, [items, user, branch, company, paymentMethod, createPendingSale, createSale])
 
-  const handleMpesaSuccess = useCallback((mpesaReceipt: string) => {
-    setMpesaDialogOpen(false)
-    if (pendingSaleId) {
-      completeMpesaSale(pendingSaleId, mpesaReceipt)
-    }
-  }, [pendingSaleId, completeMpesaSale])
+  const handleMpesaSuccess = useCallback(
+    (_mpesaReceipt: string, receipt: ReceiptData | null) => {
+      setMpesaDialogOpen(false)
+      // The pending sale was already finalized server-side (callback/status
+      // route) — stock deducted, ticket issued, receipt built. Never create a
+      // second sale here.
+      if (receipt) {
+        toast.success(`Sale completed! Ticket: ${receipt.ticketNumber || receipt.invoiceNumber}`)
+        setCurrentReceipt(receipt)
+        setReceiptOpen(true)
+      } else {
+        toast.success("Payment received")
+      }
+      clearCart()
+      pendingInvoiceRef.current = null
+      setPendingSaleId(null)
+    },
+    [clearCart]
+  )
 
   const handleMpesaFailed = useCallback(() => {
+    if (pendingSaleId) {
+      cancelPendingSale(pendingSaleId)
+    }
     pendingInvoiceRef.current = null
     setPendingSaleId(null)
-  }, [])
+  }, [pendingSaleId, cancelPendingSale])
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {

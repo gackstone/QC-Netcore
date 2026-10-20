@@ -11,10 +11,21 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog"
-import { Smartphone, CheckCircle2, XCircle, Loader2, Clock } from "lucide-react"
-import { formatCurrency } from "@/lib/utils"
+import { Smartphone, CheckCircle2, XCircle, Loader2, Clock, CreditCard } from "lucide-react"
+import { formatCurrency, cn } from "@/lib/utils"
+import type { ReceiptData } from "@/components/pos/receipt-dialog"
 
 type MpesaStep = "input" | "processing" | "success" | "failed"
+
+interface ChannelOption {
+  id: string
+  status: string
+  display_name: string
+  channel_type: "till" | "paybill" | "bank"
+  till_number: string | null
+  paybill_number: string | null
+  is_default: boolean
+}
 
 interface MpesaPaymentDialogProps {
   open: boolean
@@ -22,7 +33,7 @@ interface MpesaPaymentDialogProps {
   amount: number
   accountReference: string
   saleId?: string | null
-  onPaymentSuccess: (mpesaReceipt: string) => void
+  onPaymentSuccess: (mpesaReceipt: string, receipt: ReceiptData | null) => void
   onPaymentFailed: () => void
 }
 
@@ -41,6 +52,8 @@ export function MpesaPaymentDialog({
   const [paymentId, setPaymentId] = useState<string | null>(null)
   const [customerMessage, setCustomerMessage] = useState<string | null>(null)
   const [resultDesc, setResultDesc] = useState<string | null>(null)
+  const [channels, setChannels] = useState<ChannelOption[]>([])
+  const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null)
   const pollingRef = useRef<NodeJS.Timeout | null>(null)
   const pollCountRef = useRef(0)
   const MAX_POLLS = 60
@@ -49,6 +62,25 @@ export function MpesaPaymentDialog({
     if (pollingRef.current) {
       clearInterval(pollingRef.current)
       pollingRef.current = null
+    }
+  }, [])
+
+  const loadChannels = useCallback(async () => {
+    try {
+      const res = await fetch("/api/payment-channels")
+      if (!res.ok) return
+      const data = await res.json()
+      const connected: ChannelOption[] = ((data.channels || []) as ChannelOption[]).filter(
+        (c) => c.status === "connected"
+      )
+      setChannels(connected)
+      setSelectedChannelId((current) => {
+        if (current && connected.some((c) => c.id === current)) return current
+        const defaultChannel = connected.find((c) => c.is_default)
+        return defaultChannel?.id ?? connected[0]?.id ?? null
+      })
+    } catch {
+      // Channel list is optional — stk-push falls back to the default channel.
     }
   }, [])
 
@@ -61,8 +93,10 @@ export function MpesaPaymentDialog({
         stopPolling()
         setStep("success")
         setResultDesc(data.result_description || "Payment received")
+        const receipt: ReceiptData | null = data.receipt ?? null
+        const mpesaReceipt: string = data.mpesa_receipt || ""
         setTimeout(() => {
-          onPaymentSuccess(data.mpesa_receipt || "")
+          onPaymentSuccess(mpesaReceipt, receipt)
         }, 2000)
         return true
       }
@@ -100,6 +134,7 @@ export function MpesaPaymentDialog({
           phone_number: phoneNumber,
           amount,
           sale_id: saleId || undefined,
+          payment_channel_id: selectedChannelId || undefined,
         }),
       })
 
@@ -125,14 +160,16 @@ export function MpesaPaymentDialog({
       setStep("failed")
       setResultDesc("Network error. Please try again.")
     }
-  }, [phoneNumber, amount, saleId, checkStatus])
+  }, [phoneNumber, amount, saleId, selectedChannelId, checkStatus])
 
   useEffect(() => {
     return () => stopPolling()
   }, [stopPolling])
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      loadChannels()
+    } else {
       stopPolling()
       setStep("input")
       setPhoneNumber("")
@@ -140,9 +177,10 @@ export function MpesaPaymentDialog({
       setPaymentId(null)
       setCustomerMessage(null)
       setResultDesc(null)
+      setSelectedChannelId(null)
       pollCountRef.current = 0
     }
-  }, [open, stopPolling])
+  }, [open, stopPolling, loadChannels])
 
   const handleClose = () => {
     if (step === "processing") return
@@ -177,6 +215,39 @@ export function MpesaPaymentDialog({
 
         {step === "input" && (
           <div className="space-y-4">
+            {channels.length > 1 && (
+              <div className="space-y-2">
+                <Label>Payment Channel</Label>
+                <div className="grid gap-1.5">
+                  {channels.map((channel) => (
+                    <button
+                      key={channel.id}
+                      type="button"
+                      onClick={() => setSelectedChannelId(channel.id)}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors min-h-[44px]",
+                        selectedChannelId === channel.id
+                          ? "border-primary bg-primary/5 font-medium"
+                          : "hover:bg-muted"
+                      )}
+                    >
+                      <CreditCard className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="flex-1 truncate">{channel.display_name}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {channel.channel_type === "till" && channel.till_number
+                          ? `Till ${channel.till_number}`
+                          : channel.channel_type === "paybill" && channel.paybill_number
+                          ? `PayBill ${channel.paybill_number}`
+                          : channel.channel_type === "bank"
+                          ? "Bank"
+                          : ""}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="mpesa-phone">Phone Number</Label>
               <Input
@@ -206,7 +277,7 @@ export function MpesaPaymentDialog({
               <Button
                 className="flex-1 bg-green-600 hover:bg-green-700"
                 onClick={initiateStkPush}
-                disabled={phoneNumber.length < 10}
+                disabled={phoneNumber.length < 10 || (channels.length > 0 && !selectedChannelId)}
               >
                 <Smartphone className="h-4 w-4 mr-2" />
                 Send STK Push
