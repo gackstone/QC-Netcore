@@ -450,7 +450,7 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">
@@ -458,7 +458,7 @@ export default function ProductsPage() {
           </p>
         </div>
         {canManageProducts && (
-          <Button onClick={openCreateDialog}>
+          <Button onClick={openCreateDialog} className="shrink-0 self-start sm:self-auto">
             <Plus className="h-4 w-4 mr-2" />
             Add Product
           </Button>
@@ -467,8 +467,8 @@ export default function ProductsPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="relative flex-1 max-w-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="relative flex-1 w-full sm:max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search by name, SKU, or barcode..."
@@ -478,7 +478,7 @@ export default function ProductsPage() {
               />
             </div>
             <Select value={filterCategory} onValueChange={setFilterCategory}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full sm:w-48">
                 <SelectValue placeholder="All Categories" />
               </SelectTrigger>
               <SelectContent>
@@ -515,7 +515,7 @@ export default function ProductsPage() {
             </div>
           ) : (
             <>
-              <div className="rounded-lg border overflow-hidden">
+              <div className="rounded-lg border overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr className="bg-muted/50">

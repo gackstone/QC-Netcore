@@ -244,20 +244,20 @@ export default function CustomersPage() {
   return (
     <>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Customers</h1>
             <p className="text-sm text-muted-foreground">
               Manage your customer accounts and credit balances
             </p>
           </div>
-          <Button onClick={openAddDialog} className="gap-2">
+          <Button onClick={openAddDialog} className="gap-2 shrink-0 self-start sm:self-auto">
             <Plus className="h-4 w-4" />
             Add Customer
           </Button>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">

@@ -489,17 +489,17 @@ export default function PurchasesPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-lg">Purchase Orders</CardTitle>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     placeholder="Search PO #..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="h-8 w-[200px] pl-8 lg:w-[260px]"
+                    className="h-9 w-full sm:w-[200px] pl-8 lg:w-[260px]"
                   />
                 </div>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="h-8 w-[130px]">
+                  <SelectTrigger className="h-9 flex-1 sm:flex-initial sm:w-[130px]">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -511,7 +511,7 @@ export default function PurchasesPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button size="sm" className="h-8" onClick={openCreateForm}>
+                <Button size="sm" className="h-9" onClick={openCreateForm}>
                   <Plus className="mr-1 h-4 w-4" />
                   New Order
                 </Button>

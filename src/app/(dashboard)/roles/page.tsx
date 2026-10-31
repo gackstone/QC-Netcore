@@ -343,14 +343,14 @@ export default function RolesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Roles</h1>
           <p className="text-sm text-muted-foreground">
             Define roles and permission sets for your team
           </p>
         </div>
-        <Button onClick={openAddDialog} className="gap-2">
+        <Button onClick={openAddDialog} className="gap-2 shrink-0 self-start sm:self-auto">
           <Plus className="h-4 w-4" />
           Add Role
         </Button>

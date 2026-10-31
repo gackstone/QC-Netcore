@@ -263,7 +263,7 @@ export default function SalesPage() {
   return (
     <>
       <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -323,17 +323,17 @@ export default function SalesPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-lg">Transactions</CardTitle>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     placeholder="Search invoice #..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="h-8 w-[200px] pl-8 lg:w-[260px]"
+                    className="h-9 w-full sm:w-[200px] pl-8 lg:w-[260px]"
                   />
                 </div>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="h-8 w-[130px]">
+                  <SelectTrigger className="h-9 flex-1 sm:flex-initial sm:w-[130px]">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -345,7 +345,7 @@ export default function SalesPage() {
                   </SelectContent>
                 </Select>
                 <Select value={paymentFilter} onValueChange={setPaymentFilter}>
-                  <SelectTrigger className="h-8 w-[140px]">
+                  <SelectTrigger className="h-9 flex-1 sm:flex-initial sm:w-[140px]">
                     <SelectValue placeholder="Payment" />
                   </SelectTrigger>
                   <SelectContent>
@@ -361,14 +361,14 @@ export default function SalesPage() {
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="h-8 w-[140px]"
+                  className="h-9 flex-1 sm:flex-initial sm:w-[140px]"
                   placeholder="From"
                 />
                 <Input
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="h-8 w-[140px]"
+                  className="h-9 flex-1 sm:flex-initial sm:w-[140px]"
                   placeholder="To"
                 />
                 {hasFilters && (
