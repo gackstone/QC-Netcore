@@ -440,7 +440,7 @@ function AuthPortalContent({ initialMode = "signin" }: AuthPortalProps) {
                 New to QC POS?{" "}
                 <button
                   type="button"
-                  onClick={() => router.push("/setup")}
+                  onClick={() => handleToggleMode("signup")}
                   className="font-semibold text-foreground underline-offset-4 hover:underline cursor-pointer"
                 >
                   Create a store owner account

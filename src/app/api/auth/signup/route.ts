@@ -182,7 +182,7 @@ export async function POST(request: Request) {
     // 7. Insert Owner Profile into public.users
     // Try inserting with extended migration 013 columns first, fallback to base columns if migration 013 not yet run
     let profileError: unknown = null
-    const extendedInsert = await supabaseAdmin.from("users").insert({
+    const extendedInsert = await supabaseAdmin.from("users").upsert({
       id: authUser.user.id,
       company_id: company.id,
       branch_id: branch.id,
@@ -197,10 +197,10 @@ export async function POST(request: Request) {
       last_login_at: nowIso,
       failed_attempts: 0,
       must_change_password: false,
-    })
+    }, { onConflict: "id" })
 
     if (extendedInsert.error) {
-      const fallbackInsert = await supabaseAdmin.from("users").insert({
+      const fallbackInsert = await supabaseAdmin.from("users").upsert({
         id: authUser.user.id,
         company_id: company.id,
         branch_id: branch.id,
@@ -256,6 +256,7 @@ export async function POST(request: Request) {
         user_id: authUser.user.id,
         email: cleanEmail,
         token_hash: tokenHash,
+        otp_code: Math.floor(100000 + Math.random() * 900000).toString(),
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         verified_at: requireVerification ? null : nowIso,
       })
@@ -306,7 +307,7 @@ export async function POST(request: Request) {
         {
           success: true,
           autoSignedIn: true,
-          redirectTo: "/",
+          redirectTo: "/dashboard",
           message: "Store and owner account created! Redirecting to dashboard...",
         },
         {

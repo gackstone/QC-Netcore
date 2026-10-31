@@ -26,6 +26,7 @@
 | **WS4: Responsive UI** | Entity Pages (Inventory, Suppliers, etc.) | Completed | 12 entity pages across dashboard | Contained scroll, responsive filter cards, responsive headers |
 | **WS4: Responsive UI** | Mobile & Tablet Chevron Toggle & Persisted Rail | Completed | `sidebar.tsx`, `header.tsx`, `sidebar-store.ts`, `types/sidebar.ts` | Mobile `<` drawer collapse, tablet `<` / `>` rail toggle with localStorage persistence, accessible focus trap; desktop frozen |
 | **WS4: Responsive UI** | Floating Header-Menu Drawer (Arcade Fx Pattern) | Completed | `src/config/navigation.ts`, `live-clock.tsx`, `mobile-drawer.tsx`, `header.tsx`, `sidebar.tsx`, `dashboard-layout.tsx` | Mobile & tablet floating inset drawer with live ticking clock, active bar indicator, pinned red sign-out, header search trigger; desktop 100% frozen (16/16 exact byte-matches) |
+| **WS5: Auth & Signup** | Multi-Tenant Self-Service Sign-Up & /setup Decoupling | Completed | `src/components/auth/auth-portal.tsx`, `src/app/signup/page.tsx`, `public/landing.html`, `landing/index.html`, `src/app/setup/page.tsx`, `src/app/api/auth/signup/route.ts`, `019_signup_cleanup_and_email_verifications.sql` | Decouples sign-up from /setup bootstrap; establishes dedicated /signup route; updates landing CTAs; enables atomic owner profile upsert and direct /dashboard redirect |
 | **Deployment Sync** | Merge to main & push to GitHub remotes | Completed | Git repository | Deployment sync for live production |
 
 ---
@@ -60,6 +61,10 @@
    - *Decision*: All mobile and tablet improvements are strictly scoped using Tailwind `lg:` overrides and mobile-first responsive utilities.
    - *Rationale*: Production desktop POS workflow is frozen and validated against 16 byte-matched baselines at 1024, 1280, 1440, and 1920 pixels.
 
+5. **Multi-Tenant Self-Service Onboarding Model**:
+   - *Decision*: Adopt model (a) public self-service sign-up for new businesses at `/signup`.
+   - *Rationale*: Allows new merchants to register independently, automatically provisioning an isolated company, Main Branch, owner profile, default roles, and categories protected by PostgreSQL RLS. Staff creation by tenant admins from `/users` remains preserved.
+
 ---
 
 ## 5. Change Log
@@ -87,6 +92,25 @@
   - Built resilient fallback query without relation embed to guarantee 200 response under any schema state.
   - Added composite index `idx_sales_reports_composite` on `(company_id, status, created_at DESC)`.
   - Enforced strict tenant and cashier scoping on branch and user parameters.
+
+### [2026-10-31] Workstream 5: Multi-Tenant Self-Service Sign-Up & Onboarding Decoupling
+- **Files Touched**:
+  - `src/components/auth/auth-portal.tsx`
+  - `src/app/signup/page.tsx`
+  - `public/landing.html`
+  - `landing/index.html`
+  - `src/app/setup/page.tsx`
+  - `src/app/api/auth/signup/route.ts`
+  - `supabase/migrations/019_signup_cleanup_and_email_verifications.sql`
+- **Changes**:
+  - Decoupled public registration from `/setup` one-time bootstrap wizard.
+  - Replaced `router.push("/setup")` on login page with in-place `handleToggleMode("signup")` mode switcher.
+  - Created dedicated `/signup` route serving `<AuthPortal initialMode="signup" />` for direct URL access.
+  - Updated all 7 "Get Started" and "Get Lifetime" CTA buttons in `public/landing.html` and `landing/index.html` from `/setup` to `/signup`.
+  - Added safe navigation link to `/signup` from the `/setup` has-owner screen to prevent user dead-ends.
+  - Replaced user profile `.insert()` with `.upsert(..., { onConflict: "id" })` in `signup/route.ts` to eliminate trigger conflict errors.
+  - Corrected post-signup redirect from `"/` to `"/dashboard"` for immediate authenticated entry.
+  - Authored Migration 019 to drop legacy triggers on `auth.users` and reconcile `email_verifications` columns.
 
 ### [2026-10-31] Workstream 4.2: Mobile & Tablet Floating Header-Menu Drawer (Arcade Fx Pattern)
 - **Files Touched**:

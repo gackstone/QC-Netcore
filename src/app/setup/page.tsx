@@ -180,6 +180,16 @@ export default function SetupPage() {
               >
                 Go to Login
               </Button>
+              <div className="mt-4 text-center text-xs text-muted-foreground">
+                Looking to register a new store?{" "}
+                <button
+                  type="button"
+                  onClick={() => router.push("/signup")}
+                  className="font-semibold text-foreground underline-offset-4 hover:underline cursor-pointer"
+                >
+                  Create store account
+                </button>
+              </div>
             </CardContent>
           </Card>
         </div>
