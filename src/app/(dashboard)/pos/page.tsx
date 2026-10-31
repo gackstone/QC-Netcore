@@ -61,6 +61,7 @@ export default function POSPage() {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [mpesaDialogOpen, setMpesaDialogOpen] = useState(false)
   const [scannerOpen, setScannerOpen] = useState(false)
+  const [mobileCartOpen, setMobileCartOpen] = useState(false)
   const [currentReceipt, setCurrentReceipt] = useState<ReceiptData | null>(null)
   const [receiptOpen, setReceiptOpen] = useState(false)
   const pendingInvoiceRef = useRef<string | null>(null)
@@ -464,10 +465,10 @@ export default function POSPage() {
   const itemCount = getItemCount()
 
   return (
-    <div className="pos-no-select flex flex-col md:flex-row bg-background -m-4 md:-m-6 md:h-[calc(100vh-3.5rem)]">
-      <div className="flex flex-col md:flex-row flex-1 min-w-0">
-        <div className="flex-1 min-w-0 flex flex-col md:overflow-hidden">
-          <div className="flex items-center gap-3 px-4 py-3 border-b">
+    <div className="pos-no-select flex flex-col lg:flex-row bg-background -m-4 md:-m-6 h-[calc(100dvh-3.5rem)] overflow-hidden">
+      <div className="flex flex-col lg:flex-row flex-1 min-w-0 overflow-hidden">
+        <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+          <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 border-b shrink-0">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -475,13 +476,13 @@ export default function POSPage() {
                 placeholder="Search products... ( / )"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-11"
+                className="pl-9 h-10 sm:h-11"
               />
             </div>
             <Button
               variant="outline"
               size="icon"
-              className="h-11 w-11 shrink-0"
+              className="h-10 w-10 sm:h-11 sm:w-11 shrink-0"
               onClick={() => setScannerOpen(true)}
               title="Scan barcode"
             >
@@ -490,7 +491,7 @@ export default function POSPage() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11 shrink-0"
+              className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 hidden sm:inline-flex"
               onClick={() => setShowShortcuts(!showShortcuts)}
               title="Keyboard shortcuts"
             >
@@ -498,7 +499,7 @@ export default function POSPage() {
             </Button>
           </div>
 
-          <div className="flex items-center gap-2 px-4 py-2 border-b overflow-x-auto">
+          <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b overflow-x-auto scrollbar-none snap-x shrink-0">
             <Button
               variant={selectedCategory === null ? "default" : "outline"}
               size="sm"
@@ -524,7 +525,7 @@ export default function POSPage() {
           </div>
 
           {showShortcuts && (
-            <div className="px-4 py-3 bg-muted/50 border-b">
+            <div className="px-4 py-3 bg-muted/50 border-b shrink-0">
               <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                 <span>
                   <kbd className="rounded bg-background border px-1.5 py-0.5 font-mono text-[10px]">
@@ -554,23 +555,23 @@ export default function POSPage() {
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto p-4 max-h-[calc(100vh-14rem)] md:max-h-none md:h-full">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4">
             {loading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
                 {Array.from({ length: 12 }).map((_, i) => (
                   <div
                     key={i}
-                    className="h-40 rounded-xl border bg-card animate-pulse"
+                    className="h-36 sm:h-40 rounded-xl border bg-card animate-pulse"
                   />
                 ))}
               </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+              <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12">
                 <Package className="h-12 w-12 mb-3 opacity-30" />
                 <p className="text-sm">No products found</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 pb-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3 pb-24 lg:pb-4">
                 {filteredProducts.map((product) => {
                   const inCart = items.find((i) => i.product.id === product.id)
                   return (
@@ -578,11 +579,11 @@ export default function POSPage() {
                       key={product.id}
                       onClick={() => addItem(product)}
                       className={cn(
-                        "group relative flex flex-col rounded-xl border p-3 text-left transition-all hover:shadow-md hover:border-primary/50 active:scale-[0.97]",
-                        inCart && "border-primary/50 bg-primary/5"
+                        "group relative flex flex-col rounded-xl border p-2 sm:p-3 text-left transition-all hover:shadow-md hover:border-primary/50 active:scale-[0.97]",
+                        inCart && "border-primary/50 bg-primary/5 ring-1 ring-primary/40"
                       )}
                     >
-                      <div className="aspect-square w-full rounded-lg bg-muted flex items-center justify-center mb-2 overflow-hidden">
+                      <div className="aspect-[4/3] sm:aspect-square w-full rounded-lg bg-muted flex items-center justify-center mb-1.5 sm:mb-2 overflow-hidden">
                         {product.image_url ? (
                           <img
                             src={product.image_url}
@@ -590,16 +591,16 @@ export default function POSPage() {
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <Package className="h-8 w-8 text-muted-foreground/40" />
+                          <Package className="h-6 w-6 sm:h-8 sm:w-8 text-muted-foreground/40" />
                         )}
                       </div>
-                      <p className="text-sm font-medium line-clamp-2 leading-tight">
+                      <p className="text-xs sm:text-sm font-medium line-clamp-2 leading-tight">
                         {product.name}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5 truncate">
                         {product.sku}
                       </p>
-                      <p className="text-sm font-bold mt-auto pt-1">
+                      <p className="text-xs sm:text-sm font-bold text-primary mt-auto pt-1 whitespace-nowrap">
                         {formatCurrency(product.unit_price)}
                       </p>
                       {inCart && (
@@ -617,7 +618,8 @@ export default function POSPage() {
           </div>
         </div>
 
-        <div className="w-full md:w-[380px] shrink-0 border-t md:border-t-0 md:border-l flex flex-col bg-card">
+        {/* Desktop Cart Panel (>= 1024px) */}
+        <div className="hidden lg:flex w-[380px] shrink-0 border-l flex-col bg-card">
           <div className="px-4 py-3 border-b flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ShoppingCart className="h-4 w-4" />
@@ -771,6 +773,199 @@ export default function POSPage() {
           </div>
         </div>
       </div>
+
+      {/* Mobile Floating Cart Summary Bar (< 1024px) */}
+      {items.length > 0 && (
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 p-3 bg-card/95 backdrop-blur-md border-t border-border shadow-2xl safe-bottom">
+          <div className="flex items-center justify-between gap-3 max-w-md mx-auto">
+            <button
+              type="button"
+              onClick={() => setMobileCartOpen(true)}
+              className="flex items-center gap-2.5 text-left flex-1 cursor-pointer"
+            >
+              <div className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+                <ShoppingCart className="h-5 w-5" />
+                <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive text-[11px] font-bold text-destructive-foreground px-1">
+                  {itemCount}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground font-medium">Order Total</p>
+                <p className="text-sm font-bold text-foreground truncate">{formatCurrency(total)}</p>
+              </div>
+            </button>
+            <Button
+              size="default"
+              className="h-11 px-5 font-semibold shadow-md cursor-pointer"
+              onClick={() => setMobileCartOpen(true)}
+            >
+              View Order
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Order Sheet Drawer (< 1024px) */}
+      {mobileCartOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Current Order"
+          className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-xs animate-in fade-in"
+        >
+          <div
+            className="fixed inset-0"
+            onClick={() => setMobileCartOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 flex max-h-[88dvh] flex-col rounded-t-2xl border-t bg-card shadow-2xl animate-in slide-in-from-bottom duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b shrink-0">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4 text-primary" />
+                <h2 className="text-sm font-semibold">Current Order ({itemCount})</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                {items.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 px-2 text-xs text-destructive hover:text-destructive cursor-pointer"
+                    onClick={clearCart}
+                  >
+                    Clear
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 text-muted-foreground cursor-pointer"
+                  onClick={() => setMobileCartOpen(false)}
+                  aria-label="Close cart"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Cart Items List */}
+            <div className="flex-1 overflow-y-auto px-4 divide-y">
+              {items.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <ShoppingCart className="h-10 w-10 mb-3 opacity-30" />
+                  <p className="text-sm">Cart is empty</p>
+                </div>
+              ) : (
+                items.map((item) => (
+                  <div key={item.product.id} className="py-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{item.product.name}</p>
+                        <p className="text-xs text-muted-foreground">{formatCurrency(item.product.unit_price)} each</p>
+                      </div>
+                      <p className="text-sm font-semibold whitespace-nowrap">{formatCurrency(item.total)}</p>
+                    </div>
+                    <div className="flex items-center justify-between mt-2">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-10 w-10 cursor-pointer"
+                          onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </Button>
+                        <span className="w-8 text-center text-sm font-medium">{item.quantity}</span>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-10 w-10 cursor-pointer"
+                          onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-10 w-10 text-destructive hover:text-destructive cursor-pointer"
+                        onClick={() => removeItem(item.product.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Totals & Payment & Action */}
+            <div className="border-t bg-muted/20 p-4 space-y-3 shrink-0 safe-bottom">
+              <div className="space-y-1.5 text-xs sm:text-sm">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Subtotal ({itemCount} items)</span>
+                  <span>{formatCurrency(subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>VAT ({TAX_RATE}%)</span>
+                  <span>{formatCurrency(taxAmount)}</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between text-base font-bold text-foreground pt-1">
+                  <span>Total</span>
+                  <span>{formatCurrency(total)}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-[11px] text-muted-foreground">Payment Method</p>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {paymentMethods.map((method) => {
+                    const Icon = method.icon
+                    return (
+                      <button
+                        key={method.value}
+                        onClick={() => setPaymentMethod(method.value)}
+                        className={cn(
+                          "flex flex-col items-center justify-center gap-1 rounded-lg border min-h-[44px] p-2 text-[10px] font-medium transition-all cursor-pointer",
+                          paymentMethod === method.value
+                            ? method.color + " border-2"
+                            : "text-muted-foreground hover:bg-muted"
+                        )}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {method.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <Button
+                className="w-full h-12 text-base font-semibold shadow-md cursor-pointer"
+                size="lg"
+                onClick={async () => {
+                  await handleCompleteSale()
+                  setMobileCartOpen(false)
+                }}
+                disabled={items.length === 0 || processing}
+              >
+                {processing ? (
+                  <span className="flex items-center gap-2">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
+                    Processing...
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <Banknote className="h-5 w-5" />
+                    Complete Sale — {formatCurrency(total)}
+                  </span>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <MpesaPaymentDialog
         open={mpesaDialogOpen}
