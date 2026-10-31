@@ -64,7 +64,23 @@ export default function POSPage() {
   const [currentReceipt, setCurrentReceipt] = useState<ReceiptData | null>(null)
   const [receiptOpen, setReceiptOpen] = useState(false)
   const pendingInvoiceRef = useRef<string | null>(null)
+  const checkoutIdempotencyKeyRef = useRef<string | null>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+
+  const cartSignature = items
+    .map((i) => `${i.product.id}:${i.quantity}:${i.discount}`)
+    .join("|")
+
+  useEffect(() => {
+    checkoutIdempotencyKeyRef.current = null
+  }, [cartSignature, paymentMethod])
+
+  const getOrCreateIdempotencyKey = useCallback(() => {
+    if (!checkoutIdempotencyKeyRef.current) {
+      checkoutIdempotencyKeyRef.current = crypto.randomUUID()
+    }
+    return checkoutIdempotencyKeyRef.current
+  }, [])
 
   const debouncedSearch = useDebounce(searchQuery, 200)
 
@@ -217,15 +233,17 @@ export default function POSPage() {
     return sale.id
   }, [items, user, branch, company, getSubtotal, getTaxAmount, getTotal])
 
-  const completeMpesaSale = useCallback(async (_saleId: string, mpesaReceipt: string) => {
+  const completeMpesaSale = useCallback(async (saleId: string, mpesaReceipt: string) => {
     if (!user || !branch || !company) return
+    if (processing) return
 
     setProcessing(true)
 
     try {
-      const idempotencyKey = crypto.randomUUID()
+      const idempotencyKey = getOrCreateIdempotencyKey()
       const checkoutPayload = {
         branch_id: branch.id,
+        sale_id: saleId,
         items: items.map((item) => ({
           product_id: item.product.id,
           product_name: item.product.name,
@@ -260,25 +278,28 @@ export default function POSPage() {
       toast.success(`Sale completed! Ticket: ${ticketRef}`)
       setCurrentReceipt(data.receipt)
       setReceiptOpen(true)
+      checkoutIdempotencyKeyRef.current = null
       clearCart()
       pendingInvoiceRef.current = null
       setPendingSaleId(null)
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Sale completion error:", error)
-      toast.error(error.message || "Payment received but failed to complete sale")
+      const errMsg = error instanceof Error ? error.message : "Payment received but failed to complete sale"
+      toast.error(errMsg)
     } finally {
       setProcessing(false)
     }
-  }, [items, user, branch, company, getTotal, clearCart])
+  }, [items, user, branch, company, processing, getOrCreateIdempotencyKey, getTotal, clearCart])
 
   const createSale = useCallback(async () => {
     if (!user || !branch || !company) return
     if (items.length === 0) return
+    if (processing) return
 
     setProcessing(true)
 
     try {
-      const idempotencyKey = crypto.randomUUID()
+      const idempotencyKey = getOrCreateIdempotencyKey()
       const checkoutPayload = {
         branch_id: branch.id,
         items: items.map((item) => ({
@@ -314,16 +335,19 @@ export default function POSPage() {
       toast.success(`Sale completed! Ticket: ${ticketRef}`)
       setCurrentReceipt(data.receipt)
       setReceiptOpen(true)
+      checkoutIdempotencyKeyRef.current = null
       clearCart()
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Sale error:", error)
-      toast.error(error.message || "Failed to complete sale")
+      const errMsg = error instanceof Error ? error.message : "Failed to complete sale"
+      toast.error(errMsg)
     } finally {
       setProcessing(false)
     }
-  }, [items, user, branch, company, paymentMethod, getTotal, clearCart])
+  }, [items, user, branch, company, processing, paymentMethod, getOrCreateIdempotencyKey, getTotal, clearCart])
 
   const handleCompleteSale = useCallback(async () => {
+    if (processing) return
     if (items.length === 0) {
       toast.error("Cart is empty")
       return
@@ -345,7 +369,7 @@ export default function POSPage() {
     }
 
     createSale()
-  }, [items, user, branch, company, paymentMethod, createPendingSale, createSale])
+  }, [processing, items, user, branch, company, paymentMethod, createPendingSale, createSale])
 
   const handleMpesaSuccess = useCallback((mpesaReceipt: string) => {
     setMpesaDialogOpen(false)

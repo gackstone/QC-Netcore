@@ -122,6 +122,19 @@ export async function updateSession(request: NextRequest) {
       return supabaseResponse
     }
     if (!user) {
+      const sessionCookieVal = request.cookies.get("qc_pos_session")?.value
+      if (sessionCookieVal) {
+        try {
+          const decoded = JSON.parse(
+            Buffer.from(sessionCookieVal, "base64url").toString("utf8")
+          )
+          if (decoded?.uid && (!decoded.exp || decoded.exp > Date.now())) {
+            return supabaseResponse
+          }
+        } catch {
+          // Invalid session cookie
+        }
+      }
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     return supabaseResponse
