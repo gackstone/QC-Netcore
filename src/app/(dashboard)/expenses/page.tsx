@@ -188,8 +188,17 @@ export default function ExpensesPage() {
     setFormErrors({})
     setSaving(true)
 
+    const cleanData = {
+      category: result.data.category.trim(),
+      description: result.data.description.trim(),
+      amount: Number(result.data.amount),
+      expense_date: result.data.expense_date,
+      notes: result.data.notes?.trim() || null,
+      receipt_url: result.data.receipt_url?.trim() || null,
+    }
+
     const payload = {
-      ...result.data,
+      ...cleanData,
       company_id: company.id,
       branch_id: branch.id,
       ...(user?.id ? { user_id: user.id } : {}),

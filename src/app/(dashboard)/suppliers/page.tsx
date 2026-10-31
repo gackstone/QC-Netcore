@@ -230,24 +230,37 @@ export default function SuppliersPage() {
         return
       }
 
+      const cleanData = {
+        name: result.data.name.trim(),
+        contact_person: result.data.contact_person?.trim() || null,
+        email: result.data.email?.trim() || null,
+        phone: result.data.phone?.trim() || null,
+        address: result.data.address?.trim() || null,
+        city: result.data.city?.trim() || null,
+        pin_number: result.data.pin_number?.trim() || null,
+        payment_terms: Number(result.data.payment_terms) || 30,
+        notes: result.data.notes?.trim() || null,
+        is_active: result.data.is_active ?? true,
+      }
+
       const fullPayload = {
-        ...result.data,
-        tax_number: result.data.pin_number,
+        ...cleanData,
+        tax_number: cleanData.pin_number,
         company_id: company.id,
       }
 
       const baseFallbackPayload = {
         company_id: company.id,
-        name: result.data.name,
-        contact_person: result.data.contact_person,
-        email: result.data.email,
-        phone: result.data.phone,
-        address: result.data.address,
-        city: result.data.city,
-        tax_number: result.data.pin_number,
-        payment_terms: String(result.data.payment_terms ?? 30),
-        notes: result.data.notes,
-        is_active: result.data.is_active,
+        name: cleanData.name,
+        contact_person: cleanData.contact_person,
+        email: cleanData.email,
+        phone: cleanData.phone,
+        address: cleanData.address,
+        city: cleanData.city,
+        tax_number: cleanData.pin_number,
+        payment_terms: String(cleanData.payment_terms),
+        notes: cleanData.notes,
+        is_active: cleanData.is_active,
       }
 
       if (editingSupplier) {
