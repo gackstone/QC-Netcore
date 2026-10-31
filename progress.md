@@ -74,6 +74,28 @@
 
 ## 5. Change Log
 
+### [2026-10-31] Workstreams 1, 2, 3 & 4: Multi-Tenant Onboarding, Subscriptions & Complimentary Access
+- **Branch**: `fix/atomic-signup-transaction`
+- **Files Touched**:
+  - `supabase/migrations/020_business_onboarding_and_subscriptions.sql` (new)
+  - `supabase/migrations/021_complimentary_founders_access.sql` (new)
+  - `src/config/business-catalog.ts` (new)
+  - `src/components/auth/business-onboarding-wizard.tsx` (new)
+  - `src/lib/subscriptions.ts` (new)
+  - `src/app/api/subscriptions/current/route.ts` (new)
+  - `src/app/api/subscriptions/upgrade/route.ts` (new)
+  - `src/app/api/subscriptions/status/route.ts` (new)
+  - `src/app/api/auth/signup/route.ts`
+  - `src/app/api/payments/payhero/callback/route.ts`
+  - `src/app/signup/page.tsx`
+  - `src/lib/validations.ts`
+- **Changes**:
+  - **Migration 020**: Created 100% additive, idempotent migration adding merchant metadata columns to `companies` (`business_sector`, `business_type`, `business_niches`, `county`, `town`, `branch_count_band`), creating `subscriptions` and `subscription_payments` tables with RLS policies, and establishing the atomic `create_merchant_tenant` PostgreSQL function.
+  - **Workstream 1 (Atomic Sign-up)**: Refactored `POST /api/auth/signup` to create Supabase Auth user first, execute atomic tenant creation via `create_merchant_tenant` RPC (or resilient multi-step fallback with clean rollback), eliminating orphaned records, and automatically establishing session cookies.
+  - **Workstream 2 (Kenyan Business Onboarding Wizard)**: Built comprehensive 5-step onboarding wizard on `/signup` featuring 14 Kenyan sectors (Retail, Pharmacy, Restaurant, Hardware, Agrovet, etc.), 47 Kenyan counties dropdown, owner account creation, transparent pricing plans with 30-day trial guarantee, and animated workspace provisioning.
+  - **Workstream 3 (Trial & PayHero Subscriptions)**: Created `src/lib/subscriptions.ts` supporting 30-day free trial tracking, shadow mode (`BILLING_ENFORCEMENT=off`) to guarantee zero merchant lockouts, PayHero STK push initiation for upgrades/renewals, status polling endpoint, and webhook integration in `src/app/api/payments/payhero/callback/route.ts`.
+  - **Workstream 4 (Complimentary Access)**: Drafted `supabase/migrations/021_complimentary_founders_access.sql` granting permanent complimentary full access (`is_complimentary = true`, `plan = 'enterprise'`) to Gift and Gackstone with strict assertion (`ASSERT count = 2`) that aborts immediately on any mismatch.
+
 ### [2026-10-31] Workstream 5: Centralized User-Friendly Messages & Error Handling Layer
 - **Branch**: `chore/user-friendly-messages`
 - **Files Touched**:

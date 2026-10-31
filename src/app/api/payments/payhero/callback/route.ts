@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getSupabaseAdmin } from "@/lib/supabase/admin"
 import { validateCallback, PayHeroError } from "@/lib/integrations/payhero"
 import { finalizePaidMpesaSale } from "@/lib/payments/finalize"
+import { activateSubscriptionAfterPayment } from "@/lib/subscriptions"
 
 // PayHero does not publish a callback signature/HMAC mechanism, so this route
 // relies on: strict payload validation, CheckoutRequestID match against the

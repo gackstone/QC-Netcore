@@ -37,6 +37,14 @@ export const signUpSchema = z
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Please confirm your password"),
     csrfToken: z.string().min(16, "Invalid security token"),
+    businessSector: z.string().trim().max(100).optional().default("Retail & General Merchant"),
+    businessType: z.string().trim().max(100).optional().default("General Retail"),
+    businessNiches: z.array(z.string().trim().max(100)).optional().default([]),
+    county: z.string().trim().max(100).optional().default("Nairobi"),
+    town: z.string().trim().max(100).optional().default("Nairobi"),
+    branchCountBand: z.string().trim().max(50).optional().default("1"),
+    plan: z.enum(["starter", "standard", "premium", "enterprise"]).optional().default("standard"),
+    billingInterval: z.enum(["monthly", "annual"]).optional().default("monthly"),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
