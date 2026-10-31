@@ -23,6 +23,7 @@ import {
 import { ThemeSegmented } from "@/components/theme/theme-toggle"
 import Link from "next/link"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 
 interface CompanyFormData {
   name: string
@@ -214,11 +215,7 @@ export default function SettingsPage() {
       setCompanySettingsJson(mergedSettings)
       toast.success("Settings saved successfully")
     } catch (error) {
-      const msg =
-        error && typeof error === "object" && "message" in error && typeof error.message === "string"
-          ? error.message
-          : "Failed to save settings"
-      toast.error(msg)
+      toast.error(resolveClientErrorMessage(error, "UNEXPECTED_ERROR"))
     } finally {
       setSaving(false)
     }

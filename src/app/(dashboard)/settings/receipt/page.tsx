@@ -17,6 +17,7 @@ import {
 import { formatCurrency } from "@/lib/utils"
 import type { ReceiptSettings } from "@/types"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 import {
   Receipt,
   Save,
@@ -88,7 +89,7 @@ export default function ReceiptSettingsPage() {
         throw new Error(data.error || "Failed to save settings")
       }
     } catch (err: any) {
-      toast.error(err.message || "Failed to save")
+      toast.error(resolveClientErrorMessage(err, "UNEXPECTED_ERROR"))
     } finally {
       setSaving(false)
     }

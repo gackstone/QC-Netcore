@@ -38,6 +38,7 @@ import {
   FileText,
 } from "lucide-react"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 
 interface PermissionCategory {
   key: string
@@ -313,7 +314,7 @@ export default function RolesPage() {
       setDialogOpen(false)
       fetchRoles()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save role")
+      toast.error(resolveClientErrorMessage(error, "ROLE_SAVE_FAILED"))
     } finally {
       setSaving(false)
     }

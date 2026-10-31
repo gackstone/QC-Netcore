@@ -41,6 +41,7 @@ import {
   Calendar,
 } from "lucide-react"
 import toast from "react-hot-toast"
+import { getFriendlyErrorMessage } from "@/lib/user-messages"
 
 function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false
@@ -229,9 +230,7 @@ export default function ExpensesPage() {
           details: error.details,
           hint: error.hint,
         })
-        toast.error(
-          error.message ? `Failed to update expense: ${error.message}` : "Failed to update expense"
-        )
+        toast.error(getFriendlyErrorMessage("EXPENSE_SAVE_FAILED"))
       } else {
         toast.success("Expense updated")
         setDialogOpen(false)
@@ -252,9 +251,7 @@ export default function ExpensesPage() {
           details: error.details,
           hint: error.hint,
         })
-        toast.error(
-          error.message ? `Failed to create expense: ${error.message}` : "Failed to create expense"
-        )
+        toast.error(getFriendlyErrorMessage("EXPENSE_SAVE_FAILED"))
       } else {
         toast.success("Expense recorded")
         setDialogOpen(false)
@@ -279,9 +276,7 @@ export default function ExpensesPage() {
         details: error.details,
         hint: error.hint,
       })
-      toast.error(
-        error.message ? `Failed to delete expense: ${error.message}` : "Failed to delete expense"
-      )
+      toast.error(getFriendlyErrorMessage("EXPENSE_DELETE_FAILED"))
     } else {
       toast.success("Expense deleted")
       fetchExpenses()

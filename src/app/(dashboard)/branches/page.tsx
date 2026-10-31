@@ -30,6 +30,7 @@ import {
   Loader2,
 } from "lucide-react"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 
 interface BranchFormData {
   name: string
@@ -239,11 +240,7 @@ export default function BranchesPage() {
       setDialogOpen(false)
       fetchBranches()
     } catch (error) {
-      const msg =
-        error && typeof error === "object" && "message" in error && typeof error.message === "string"
-          ? error.message
-          : "Failed to save branch"
-      toast.error(msg)
+      toast.error(resolveClientErrorMessage(error, "BRANCH_SAVE_FAILED"))
     } finally {
       setSaving(false)
     }

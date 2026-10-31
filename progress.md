@@ -74,6 +74,31 @@
 
 ## 5. Change Log
 
+### [2026-10-31] Workstream 5: Centralized User-Friendly Messages & Error Handling Layer
+- **Branch**: `chore/user-friendly-messages`
+- **Files Touched**:
+  - `src/lib/user-messages.ts` (new)
+  - `scripts/check-user-messages.mjs` (new)
+  - `src/app/(dashboard)/suppliers/page.tsx`
+  - `src/app/(dashboard)/customers/page.tsx`
+  - `src/app/(dashboard)/expenses/page.tsx`
+  - `src/app/(dashboard)/purchases/page.tsx`
+  - `src/app/(dashboard)/roles/page.tsx`
+  - `src/app/(dashboard)/branches/page.tsx`
+  - `src/app/(dashboard)/users/page.tsx`
+  - `src/app/(dashboard)/settings/page.tsx`
+  - `src/app/(dashboard)/settings/receipt/page.tsx`
+  - `src/app/(dashboard)/settings/payments/page.tsx`
+  - `src/app/setup/page.tsx`
+  - `src/components/reports/products-sold-table.tsx`
+  - `src/components/scanner/product-image-capture.tsx`
+- **Changes**:
+  - Created centralized user messages module (`src/lib/user-messages.ts`) with typed catalog of friendly English and Kiswahili error messages.
+  - Implemented `resolveClientErrorMessage` to catch database, network, or server exceptions and map them into clear, reassuring user feedback without leaking Postgres syntax, table/column names, schema caches, or stack traces.
+  - Implemented `generateSupportReference()`, `logTechnicalError()`, and `createApiErrorResponse()` for API routes to securely log detailed errors server-side with unique support reference codes (`QC-XXXX-XXXX`) while returning clean responses to clients.
+  - Replaced raw `err.message` toasts across all dashboard pages, setup wizard, reports, and scanner components.
+  - Built automated scanner `scripts/check-user-messages.mjs` to ensure zero raw error leaks in user notifications.
+
 ### [2026-10-31] Workstream 6: Mobile & Tablet Modals / Dialogs Responsive Fix
 - **Files Touched**:
   - `src/components/ui/dialog.tsx`

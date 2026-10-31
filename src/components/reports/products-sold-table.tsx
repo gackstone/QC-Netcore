@@ -16,6 +16,7 @@ import { formatCurrency } from "@/lib/utils"
 import { ReceiptDialog, type ReceiptData } from "@/components/pos/receipt-dialog"
 import { useAuth } from "@/hooks/use-auth"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 import {
   Search,
   RotateCw,
@@ -128,7 +129,7 @@ export function ProductsSoldTable() {
       }
     } catch (err: any) {
       console.error("Products sold report error:", err)
-      toast.error(err.message || "Failed to load report")
+      toast.error(resolveClientErrorMessage(err, "UNEXPECTED_ERROR"))
     } finally {
       setLoading(false)
     }

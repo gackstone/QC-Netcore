@@ -27,6 +27,7 @@ import { cn, formatCurrency, formatDateTime, generateInvoiceNumber } from "@/lib
 import { PAYMENT_METHODS, PURCHASE_STATUSES, ITEMS_PER_PAGE } from "@/lib/constants"
 import type { Purchase, PurchaseItem, Supplier, Product } from "@/types"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 import {
   Search,
   Plus,
@@ -438,11 +439,7 @@ export default function PurchasesPage() {
       fetchPurchases()
     } catch (error) {
       console.error("[Purchases] Failed to save purchase order:", error)
-      const msg =
-        error && typeof error === "object" && "message" in error && typeof error.message === "string"
-          ? `Failed to save purchase order: ${error.message}`
-          : "Failed to save purchase order"
-      toast.error(msg)
+      toast.error(resolveClientErrorMessage(error, "PURCHASE_SAVE_FAILED"))
     } finally {
       setSubmitting(false)
     }

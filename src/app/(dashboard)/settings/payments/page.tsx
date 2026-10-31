@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 import {
   Smartphone,
   Building2,
@@ -88,7 +89,7 @@ export default function PaymentsSettingsPage() {
       toast.success("Default payment channel updated")
       fetchChannels()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to set default")
+      toast.error(resolveClientErrorMessage(error, "UNEXPECTED_ERROR"))
     } finally {
       setActionLoading(null)
     }
@@ -109,7 +110,7 @@ export default function PaymentsSettingsPage() {
       toast.success("Payment channel disconnected")
       fetchChannels()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to disconnect")
+      toast.error(resolveClientErrorMessage(error, "UNEXPECTED_ERROR"))
     } finally {
       setActionLoading(null)
     }
@@ -131,7 +132,7 @@ export default function PaymentsSettingsPage() {
       toast.success(parts.length ? `Channels synced — ${parts.join(", ")}` : data.message || "Channels already up to date")
       fetchChannels()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to import channels")
+      toast.error(resolveClientErrorMessage(error, "UNEXPECTED_ERROR"))
     } finally {
       setImporting(false)
     }

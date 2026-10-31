@@ -33,6 +33,7 @@ import {
   ChevronRight,
 } from "lucide-react"
 import toast from "react-hot-toast"
+import { getFriendlyErrorMessage } from "@/lib/user-messages"
 
 type RawSupplierRow = Supplier & {
   tax_number?: string | null
@@ -65,18 +66,15 @@ function isMissingColumnError(error: { code?: string; message?: string } | null)
 
 function formatPostgrestError(
   error: { code?: string; message?: string; details?: string | null; hint?: string | null },
-  actionLabel: string
+  _actionLabel: string
 ): string {
   if (error.code === "23505") {
-    return "A supplier with this name already exists"
-  }
-  if (error.code === "23502") {
-    return `Missing required field while trying to ${actionLabel}`
+    return getFriendlyErrorMessage("SUPPLIER_DUPLICATE")
   }
   if (error.code === "42501") {
-    return `You do not have permission to ${actionLabel}`
+    return getFriendlyErrorMessage("AUTH_FORBIDDEN")
   }
-  return error.message ? `Failed to ${actionLabel}: ${error.message}` : `Failed to ${actionLabel}`
+  return getFriendlyErrorMessage("SUPPLIER_SAVE_FAILED")
 }
 
 export default function SuppliersPage() {
@@ -318,9 +316,7 @@ export default function SuppliersPage() {
       }
     } catch (err) {
       console.error("[Suppliers] Unexpected error saving supplier:", err)
-      toast.error(
-        editingSupplier ? "Failed to update supplier" : "Failed to create supplier"
-      )
+      toast.error(getFriendlyErrorMessage("SUPPLIER_SAVE_FAILED"))
     } finally {
       setSaving(false)
     }

@@ -12,6 +12,8 @@ import {
 import { Camera, ImagePlus, Loader2, X, RotateCcw, Check } from "lucide-react"
 import { captureFromVideo, selectFromFile, processProductImage, type ProcessedImage } from "@/lib/image-processing"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
+import { getFriendlyErrorMessage } from "@/lib/user-messages"
 
 export type { ProcessedImage }
 
@@ -99,7 +101,7 @@ export function ProductImageCapture({
       setPreview(URL.createObjectURL(processed.main))
       setState("preview")
     } catch (err: any) {
-      toast.error(err.message || "Failed to process image")
+      toast.error(getFriendlyErrorMessage("IMAGE_UPLOAD_FAILED"))
       setState("idle")
     } finally {
       setProcessing(false)
@@ -119,7 +121,7 @@ export function ProductImageCapture({
       setPreview(URL.createObjectURL(processed.main))
       setState("preview")
     } catch (err: any) {
-      toast.error(err.message || "Failed to process image")
+      toast.error(resolveClientErrorMessage(err, "IMAGE_UPLOAD_FAILED"))
       setState("idle")
     } finally {
       setProcessing(false)
@@ -149,7 +151,7 @@ export function ProductImageCapture({
       onCapture(processed)
       handleClose()
     } catch (err: any) {
-      toast.error(err.message || "Failed to process image")
+      toast.error(resolveClientErrorMessage(err, "IMAGE_UPLOAD_FAILED"))
     } finally {
       setProcessing(false)
     }

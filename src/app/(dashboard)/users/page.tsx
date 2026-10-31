@@ -37,6 +37,7 @@ import {
   Loader2,
 } from "lucide-react"
 import toast from "react-hot-toast"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 
 interface UserFormData {
   first_name: string
@@ -224,7 +225,7 @@ export default function UsersPage() {
       setDialogOpen(false)
       fetchData()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save user")
+      toast.error(resolveClientErrorMessage(error, "USER_SAVE_FAILED"))
     } finally {
       setSaving(false)
     }

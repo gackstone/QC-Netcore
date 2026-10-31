@@ -33,18 +33,16 @@ import {
   ChevronRight,
 } from "lucide-react"
 import toast from "react-hot-toast"
+import { getFriendlyErrorMessage } from "@/lib/user-messages"
 
 function formatCustomerError(
   error: { code?: string; message?: string; details?: string | null; hint?: string | null },
-  actionLabel: string
+  _actionLabel: string
 ): string {
   if (error.code === "23505") {
-    return "A customer with these details already exists"
+    return getFriendlyErrorMessage("CUSTOMER_DUPLICATE")
   }
-  if (error.code === "23502") {
-    return `Missing required field while trying to ${actionLabel}`
-  }
-  return error.message ? `Failed to ${actionLabel}: ${error.message}` : `Failed to ${actionLabel}`
+  return getFriendlyErrorMessage("CUSTOMER_SAVE_FAILED")
 }
 
 export default function CustomersPage() {

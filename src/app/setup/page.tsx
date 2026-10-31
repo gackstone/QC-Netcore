@@ -23,6 +23,7 @@ import {
 import { AuthBrand } from "@/components/auth/auth-brand"
 import { ShowcasePanel } from "@/components/auth/showcase-panel"
 import { cn } from "@/lib/utils"
+import { resolveClientErrorMessage } from "@/lib/user-messages"
 
 const BUSINESS_TYPES = [
   { id: "supermarket", title: "Supermarket", subtitle: "Retail & grocery", icon: ShoppingCart },
@@ -131,7 +132,7 @@ export default function SetupPage() {
       toast.success("Business created! You can now log in.")
       router.push("/login")
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Setup failed")
+      toast.error(resolveClientErrorMessage(error, "SIGNUP_FAILED"))
     } finally {
       setLoading(false)
     }
