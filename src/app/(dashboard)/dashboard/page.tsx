@@ -177,16 +177,16 @@ export default function DashboardPage() {
         <p className="text-sm text-muted-foreground">Overview of your business performance</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Today&apos;s Sales</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+            <CardTitle className="text-xs sm:text-sm font-medium">Today&apos;s Sales</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground shrink-0" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(todaySales)}</div>
+          <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+            <div className="text-lg sm:text-2xl font-bold truncate">{formatCurrency(todaySales)}</div>
             <p
-              className={`text-xs ${
+              className={`text-[10px] sm:text-xs truncate ${
                 todaySalesChange > 0
                   ? "text-green-600"
                   : todaySalesChange < 0
@@ -200,14 +200,14 @@ export default function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Orders</CardTitle>
-            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+            <CardTitle className="text-xs sm:text-sm font-medium">Orders</CardTitle>
+            <ShoppingCart className="h-4 w-4 text-muted-foreground shrink-0" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{todayOrders}</div>
+          <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+            <div className="text-lg sm:text-2xl font-bold truncate">{todayOrders}</div>
             <p
-              className={`text-xs ${
+              className={`text-[10px] sm:text-xs truncate ${
                 ordersChange > 0
                   ? "text-green-600"
                   : ordersChange < 0
@@ -221,14 +221,14 @@ export default function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Customers</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+            <CardTitle className="text-xs sm:text-sm font-medium">Customers</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground shrink-0" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{customersCount}</div>
+          <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+            <div className="text-lg sm:text-2xl font-bold truncate">{customersCount}</div>
             <p
-              className={`text-xs ${
+              className={`text-[10px] sm:text-xs truncate ${
                 customersChange > 0 ? "text-green-600" : "text-muted-foreground"
               }`}
             >
@@ -238,13 +238,13 @@ export default function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Profit</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+            <CardTitle className="text-xs sm:text-sm font-medium">Profit</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground shrink-0" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(profit)}</div>
-            <p className="text-xs text-green-600">
+          <CardContent className="p-3 sm:p-6 pt-0 sm:pt-0">
+            <div className="text-lg sm:text-2xl font-bold truncate">{formatCurrency(profit)}</div>
+            <p className="text-[10px] sm:text-xs text-green-600 truncate">
               +{profitMargin}% margin
             </p>
           </CardContent>
@@ -265,16 +265,16 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-3">
                 {recentTransactions.map((sale) => (
-                  <div key={sale.id} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-xs text-muted-foreground">
+                  <div key={sale.id} className="flex items-center justify-between text-sm gap-2">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                      <span className="font-mono text-[11px] sm:text-xs text-muted-foreground shrink-0">
                         {sale.invoice}
                       </span>
-                      <span className="font-medium">{sale.customer}</span>
+                      <span className="font-medium truncate text-xs sm:text-sm">{sale.customer}</span>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-medium">{formatCurrency(sale.total)}</span>
-                      <Badge className="text-[10px] bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                      <span className="font-medium text-xs sm:text-sm">{formatCurrency(sale.total)}</span>
+                      <Badge className="text-[10px] shrink-0 bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800">
                         {sale.payment}
                       </Badge>
                     </div>
@@ -298,16 +298,21 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-3">
                 {topProducts.map((p, i) => (
-                  <div key={i} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted">
+                  <div key={i} className="flex items-center justify-between text-sm gap-2">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted shrink-0">
                         <Package className="h-4 w-4 text-muted-foreground" />
                       </div>
-                      <span className="font-medium">{p.name}</span>
+                      <span className="font-medium truncate text-xs sm:text-sm">{p.name}</span>
                     </div>
-                    <span className="font-medium">{formatCurrency(p.amount)}</span>
+                    <span className="font-medium shrink-0 text-xs sm:text-sm">{formatCurrency(p.amount)}</span>
                   </div>
                 ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
               </div>
             )}
           </CardContent>
