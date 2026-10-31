@@ -82,7 +82,7 @@ const ADMIN_ITEMS = [
 export function Sidebar() {
   const pathname = usePathname()
   const { user, company, signOut } = useAuth()
-  const isMobile = useMediaQuery("(max-width: 768px)")
+  const isMobile = useMediaQuery("(max-width: 1023px)")
 
   const {
     mode,
@@ -307,24 +307,22 @@ export function Sidebar() {
   return (
     <TooltipProvider delayDuration={0}>
       {/* 1. Mobile Backdrop */}
-      {isMobile && isMobileOpen && (
+      {isMobileOpen && (
         <div
           role="presentation"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity duration-200 animate-in fade-in"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity duration-200 animate-in fade-in lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* 2. Outer Layout Placeholder Wrapper (Fixed width preserves page content layout, ZERO SHIFT on hover) */}
-      {!isMobile && (
-        <div
-          aria-hidden="true"
-          className={cn(
-            "shrink-0 transition-[width] duration-200 ease-out",
-            mode === "expanded" ? "w-56" : "w-14"
-          )}
-        />
-      )}
+      {/* 2. Outer Layout Placeholder Wrapper (Fixed width preserves page content layout on desktop, zero shift on mobile) */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "hidden lg:block shrink-0 transition-[width] duration-200 ease-out",
+          mode === "expanded" ? "w-56" : "w-14"
+        )}
+      />
 
       {/* 3. Inner Floating Supabase-Style Navigation Sidebar */}
       <aside
@@ -335,18 +333,15 @@ export function Sidebar() {
         onFocus={handleFocus}
         onBlur={handleBlur}
         className={cn(
-          "fixed top-0 bottom-0 left-0 z-40 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
-          "transition-[width,box-shadow,transform] duration-200 ease-out",
-          // Mobile drawer styling
-          isMobile && [
-            "w-64 shadow-2xl z-50",
-            isMobileOpen ? "translate-x-0" : "-translate-x-full",
-          ],
-          // Desktop rail / overlay styling
-          !isMobile && [
-            isExpanded ? "w-56 shadow-2xl shadow-black/25" : "w-14 shadow-none",
-            mode === "hover" && isExpanded && "ring-1 ring-border/20",
-          ]
+          "fixed top-0 bottom-0 left-0 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+          "transition-all duration-200 ease-out",
+          // Mobile & Tablet drawer (< 1024px)
+          "z-50 w-72 max-w-[85vw] -translate-x-full shadow-2xl",
+          isMobileOpen && "translate-x-0",
+          // Desktop rail / overlay styling (>= 1024px)
+          "lg:z-40 lg:translate-x-0",
+          isExpanded ? "lg:w-56 lg:shadow-2xl lg:shadow-black/25" : "lg:w-14 lg:shadow-none",
+          mode === "hover" && isExpanded && "lg:ring-1 lg:ring-border/20"
         )}
       >
         {/* Brand Header */}
@@ -380,17 +375,15 @@ export function Sidebar() {
           </Link>
 
           {/* Mobile close button */}
-          {isMobile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setMobileOpen(false)}
-              className="mr-2 h-9 w-9 text-muted-foreground"
-              aria-label="Close sidebar"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setMobileOpen(false)}
+            className="mr-2 h-9 w-9 text-muted-foreground lg:hidden"
+            aria-label="Close sidebar"
+          >
+            <X className="h-4 w-4" />
+          </Button>
         </div>
 
         {/* Scrollable Navigation List (hidden scrollbar, natural scroll) */}
@@ -425,8 +418,8 @@ export function Sidebar() {
 
         {/* Footer Area: Mode Switcher & User Profile */}
         <div className="border-t border-sidebar-border/60 bg-sidebar/50 p-1.5 space-y-1">
-          {/* Sidebar Mode Switcher Control */}
-          <div className="relative" ref={modeMenuRef}>
+          {/* Sidebar Mode Switcher Control (Desktop only) */}
+          <div className="relative hidden lg:block" ref={modeMenuRef}>
             <button
               type="button"
               onClick={() => setModeMenuOpen((prev) => !prev)}

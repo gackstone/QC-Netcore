@@ -31,12 +31,13 @@ export function Header({ onMenuClick, title }: HeaderProps) {
   }, [])
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-4 md:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 sm:gap-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-3 sm:px-4 md:px-6">
       <Button
         variant="ghost"
         size="icon"
-        className="md:hidden h-11 w-11"
+        className="lg:hidden h-11 w-11 shrink-0"
         onClick={onMenuClick}
+        aria-label="Toggle navigation menu"
       >
         <Menu className="h-5 w-5" />
       </Button>
@@ -85,7 +86,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
                 onClick={() => setProfileMenuOpen((prev) => !prev)}
                 aria-label="Open profile menu"
                 aria-expanded={profileMenuOpen}
-                className="flex h-11 items-center gap-2 rounded-xl px-2 hover:bg-accent transition-colors cursor-pointer"
+                className="flex h-11 items-center gap-2 rounded-xl px-1.5 sm:px-2 hover:bg-accent transition-colors cursor-pointer shrink-0"
               >
                 <Avatar className="h-8 w-8">
                   <AvatarFallback className="text-xs bg-primary text-primary-foreground font-semibold">
