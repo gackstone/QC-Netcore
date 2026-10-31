@@ -305,23 +305,24 @@ export default function PurchasesPage() {
     purchaseId: string,
     companyId: string
   ) => {
-    const fullItems = form.items.map((item) => ({
+    // Attempt 1: Standard canonical schema with received_quantity
+    const standardItems = form.items.map((item) => ({
       company_id: companyId,
       purchase_id: purchaseId,
       product_id: item.product_id,
       product_name: item.product_name,
       quantity: item.quantity,
-      received_qty: 0,
       received_quantity: 0,
       unit_cost: item.unit_cost,
       tax_rate: item.tax_rate,
       total: item.quantity * item.unit_cost * (1 + item.tax_rate / 100),
     }))
 
-    let { error } = await supabase.from("purchase_items").insert(fullItems)
+    let { error } = await supabase.from("purchase_items").insert(standardItems)
 
+    // Attempt 2: Legacy schema with received_qty
     if (isMissingColumnError(error)) {
-      const fallbackItems = form.items.map((item) => ({
+      const legacyItems = form.items.map((item) => ({
         company_id: companyId,
         purchase_id: purchaseId,
         product_id: item.product_id,
@@ -332,8 +333,24 @@ export default function PurchasesPage() {
         tax_rate: item.tax_rate,
         total: item.quantity * item.unit_cost * (1 + item.tax_rate / 100),
       }))
-      const retry = await supabase.from("purchase_items").insert(fallbackItems)
+      const retry = await supabase.from("purchase_items").insert(legacyItems)
       error = retry.error
+
+      // Attempt 3: Omit received column and rely on DB defaults (DEFAULT 0)
+      if (isMissingColumnError(error)) {
+        const baseItems = form.items.map((item) => ({
+          company_id: companyId,
+          purchase_id: purchaseId,
+          product_id: item.product_id,
+          product_name: item.product_name,
+          quantity: item.quantity,
+          unit_cost: item.unit_cost,
+          tax_rate: item.tax_rate,
+          total: item.quantity * item.unit_cost * (1 + item.tax_rate / 100),
+        }))
+        const retryBase = await supabase.from("purchase_items").insert(baseItems)
+        error = retryBase.error
+      }
     }
 
     return error

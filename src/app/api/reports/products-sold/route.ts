@@ -47,7 +47,7 @@ export async function GET(request: Request) {
 
     const admin = getSupabaseAdmin()
 
-    // 1. Resolve company
+    // 1. Resolve company and verify user access
     const { data: userRecord } = await admin
       .from("users")
       .select("id, company_id, branch_id, role")
@@ -61,7 +61,7 @@ export async function GET(request: Request) {
 
     const companyId = userRecord.company_id
 
-    // 2. Parse query parameters
+    // 2. Parse and sanitize query parameters
     const url = new URL(request.url)
     const page = Math.max(1, parseInt(url.searchParams.get("page") || "1", 10))
     const limit = Math.max(5, Math.min(100, parseInt(url.searchParams.get("limit") || "15", 10)))
@@ -70,53 +70,164 @@ export async function GET(request: Request) {
     const cashierId = url.searchParams.get("cashier_id")
     const dateFrom = url.searchParams.get("date_from")
     const dateTo = url.searchParams.get("date_to")
-    const branchId = url.searchParams.get("branch_id") || userRecord.branch_id
 
-    // Cashier role enforcement: cashiers can only view their own sales reports if restricted
+    // Strict tenant & branch scoping
+    let effectiveBranchId = url.searchParams.get("branch_id") || userRecord.branch_id
+    if (userRecord.role === "cashier") {
+      effectiveBranchId = userRecord.branch_id
+    }
     const effectiveCashierId = userRecord.role === "cashier" ? userRecord.id : cashierId
 
     // 3. Build query for completed sales with line items
-    let salesQuery = admin
-      .from("sales")
-      .select(`
-        *,
-        user:users(id, full_name, email),
-        sale_items (
+    // Disambiguate user relation using user:users!user_id to prevent PGRST201
+    // (sales table has multiple foreign keys to users: user_id and voided_by)
+    const applyFilters = (queryBuilder: any) => {
+      let q = queryBuilder
+        .eq("company_id", companyId)
+        .eq("status", "completed")
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+
+      if (effectiveBranchId) {
+        q = q.eq("branch_id", effectiveBranchId)
+      }
+      if (effectiveCashierId) {
+        q = q.eq("user_id", effectiveCashierId)
+      }
+      if (paymentMethod && paymentMethod !== "all") {
+        q = q.eq("payment_method", paymentMethod)
+      }
+      if (dateFrom) {
+        q = q.gte("created_at", `${dateFrom}T00:00:00.000Z`)
+      }
+      if (dateTo) {
+        q = q.lte("created_at", `${dateTo}T23:59:59.999Z`)
+      }
+      return q
+    }
+
+    let salesQuery = applyFilters(
+      admin
+        .from("sales")
+        .select(`
           id,
-          product_id,
-          product_name,
-          quantity,
-          unit_price,
-          total,
-          created_at
+          company_id,
+          branch_id,
+          user_id,
+          customer_id,
+          total_amount,
+          subtotal,
+          tax_amount,
+          discount_amount,
+          payment_method,
+          status,
+          ticket_number,
+          invoice_number,
+          created_at,
+          user:users!user_id(id, full_name, email),
+          sale_items (
+            id,
+            product_id,
+            product_name,
+            quantity,
+            unit_price,
+            total,
+            created_at
+          )
+        `)
+    )
+
+    let { data: salesData, error: salesError } = await salesQuery
+
+    // Resilient fallback: If PostgREST schema cache is un-reloaded or relation disambiguation fails,
+    // fetch sales without embed and resolve cashiers in a single targeted query
+    if (salesError) {
+      console.warn("[Reports API] Primary query with user relation embed failed, attempting non-embedded fallback:", {
+        code: salesError.code,
+        message: salesError.message,
+        details: salesError.details,
+      })
+
+      const fallbackQuery = applyFilters(
+        admin
+          .from("sales")
+          .select(`
+            id,
+            company_id,
+            branch_id,
+            user_id,
+            customer_id,
+            total_amount,
+            subtotal,
+            tax_amount,
+            discount_amount,
+            payment_method,
+            status,
+            ticket_number,
+            invoice_number,
+            created_at,
+            sale_items (
+              id,
+              product_id,
+              product_name,
+              quantity,
+              unit_price,
+              total,
+              created_at
+            )
+          `)
+      )
+
+      const fallbackRes = await fallbackQuery
+
+      if (!fallbackRes.error && fallbackRes.data) {
+        const uniqueUserIds = Array.from(
+          new Set(
+            fallbackRes.data
+              .map((s: { user_id?: string | null }) => s.user_id)
+              .filter((id: string | null | undefined): id is string => Boolean(id))
+          )
         )
-      `)
-      .eq("company_id", companyId)
-      .eq("status", "completed")
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
 
-    if (branchId) {
-      salesQuery = salesQuery.eq("branch_id", branchId)
-    }
-    if (effectiveCashierId) {
-      salesQuery = salesQuery.eq("user_id", effectiveCashierId)
-    }
-    if (paymentMethod && paymentMethod !== "all") {
-      salesQuery = salesQuery.eq("payment_method", paymentMethod)
-    }
-    if (dateFrom) {
-      salesQuery = salesQuery.gte("created_at", `${dateFrom}T00:00:00.000Z`)
-    }
-    if (dateTo) {
-      salesQuery = salesQuery.lte("created_at", `${dateTo}T23:59:59.999Z`)
-    }
+        const userMap = new Map<string, { id: string; full_name: string | null; email: string | null }>()
+        if (uniqueUserIds.length > 0) {
+          const { data: usersData } = await admin
+            .from("users")
+            .select("id, full_name, email")
+            .in("id", uniqueUserIds)
 
-    const { data: salesData, error: salesError } = await salesQuery
+          if (usersData) {
+            for (const u of usersData) {
+              userMap.set(u.id, u)
+            }
+          }
+        }
+
+        salesData = fallbackRes.data.map((sale: any) => ({
+          ...sale,
+          user: sale.user_id ? userMap.get(sale.user_id) || null : null,
+        }))
+        salesError = null
+      } else if (fallbackRes.error) {
+        salesError = fallbackRes.error
+      }
+    }
 
     if (salesError) {
-      console.error("Sales query error:", salesError)
-      return NextResponse.json({ error: "Failed to load sales data" }, { status: 500 })
+      console.error("[Reports API] Sales query error:", {
+        code: salesError.code,
+        message: salesError.message,
+        details: salesError.details,
+        hint: salesError.hint,
+      })
+      return NextResponse.json(
+        {
+          error: "Failed to load sales data",
+          code: salesError.code,
+          details: process.env.NODE_ENV === "development" ? salesError.message : undefined,
+        },
+        { status: 500 }
+      )
     }
 
     // 4. Flatten line items with sale & cashier context
@@ -144,7 +255,7 @@ export async function GET(request: Request) {
         (sale as any).user?.full_name ||
         (sale as any).user?.email?.split("@")[0] ||
         "Staff"
-      const ticketRef = (sale as any).ticket_number || (sale as any).invoice_number
+      const ticketRef = (sale as any).ticket_number || (sale as any).invoice_number || "N/A"
       const saleDate = new Date(sale.created_at)
 
       const dateStr = saleDate.toLocaleDateString("en-GB", {
@@ -174,12 +285,12 @@ export async function GET(request: Request) {
           time: timeStr,
           cashier: cashierName,
           ticketRef,
-          invoiceNumber: sale.invoice_number,
+          invoiceNumber: sale.invoice_number || ticketRef,
         })
       }
     }
 
-    // 5. Apply in-memory search filter across product name and ticket reference
+    // 5. Apply in-memory search filter across product name, ticket reference, and cashier
     let filteredItems = allItems
     if (search) {
       const lower = search.toLowerCase()
