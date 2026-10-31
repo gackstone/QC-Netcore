@@ -75,7 +75,7 @@ export async function GET() {
 
     const { data: company } = await admin
       .from("companies")
-      .select("name, phone, email, address, pin_number, settings")
+      .select("*")
       .eq("id", userRecord.company_id)
       .maybeSingle()
 
@@ -97,7 +97,7 @@ export async function GET() {
         phone: company?.phone,
         email: company?.email,
         address: company?.address,
-        pinNumber: company?.pin_number,
+        pinNumber: (company as any)?.pin_number || (company as any)?.tax_number,
       },
     })
   } catch (error: any) {

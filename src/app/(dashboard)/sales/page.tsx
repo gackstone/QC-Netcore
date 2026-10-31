@@ -159,7 +159,7 @@ export default function SalesPage() {
         .is("deleted_at", null)
 
       if (search) {
-        query = query.or(`invoice_number.ilike.%${search}%,ticket_number.ilike.%${search}%`)
+        query = query.ilike("invoice_number", `%${search}%`)
       }
 
       if (statusFilter !== "all") {

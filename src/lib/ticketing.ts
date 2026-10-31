@@ -98,7 +98,36 @@ export async function generateAtomicTicket(
     // Fallback if table does not yet exist
   }
 
-  // 3. Resilient fallback: High-resolution timestamp segment ensuring uniqueness
+  // 3. Resilient fallback: Count today's sales for this company/branch + 1
+  try {
+    let countQuery = admin
+      .from("sales")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", companyId)
+      .is("deleted_at", null)
+
+    if (branchId && branchId !== "00000000-0000-0000-0000-000000000000") {
+      countQuery = countQuery.eq("branch_id", branchId)
+    }
+    if (periodKey !== "GLOBAL") {
+      countQuery = countQuery.gte("created_at", `${year}-${month}-${day}T00:00:00.000Z`)
+    }
+
+    const { count, error: countErr } = await countQuery
+    if (!countErr && typeof count === "number") {
+      const nextCount = count + 1
+      const paddedSeq = nextCount.toString().padStart(seqLength, "0")
+      const timeSegment = includeTime ? `-${hours}${minutes}` : ""
+      if (periodKey !== "GLOBAL") {
+        return `${prefix}-${periodKey}${timeSegment}-${paddedSeq}`
+      }
+      return `${prefix}${timeSegment}-${paddedSeq}`
+    }
+  } catch {
+    // Fallback to timestamp if count query fails
+  }
+
+  // 4. Final fallback: High-resolution timestamp segment ensuring uniqueness
   const timestampSeq = Date.now().toString().slice(-seqLength)
   const timeSegment = includeTime ? `-${hours}${minutes}` : ""
   if (periodKey !== "GLOBAL") {

@@ -97,7 +97,7 @@ export async function POST(request: Request) {
     const origTicket = originalSale.ticket_number || originalSale.invoice_number
 
     // 3. Update original sale with void/refund metadata
-    await admin
+    const { error: voidFullErr } = await admin
       .from("sales")
       .update({
         status: newStatus,
@@ -107,16 +107,26 @@ export async function POST(request: Request) {
       })
       .eq("id", originalSale.id)
 
+    if (voidFullErr) {
+      await admin
+        .from("sales")
+        .update({
+          status: newStatus,
+          notes: `Void/Refund (${reason}) by ${userRecord.full_name || userRecord.email} at ${nowIso}`,
+        })
+        .eq("id", originalSale.id)
+    }
+
     // 4. Create linked adjustment sale record
     const adjTicket = `${action_type.toUpperCase()}-${origTicket}`
-    const { data: linkedAdjSale } = await admin
+    const { error: adjFullErr } = await admin
       .from("sales")
       .insert({
         company_id: userRecord.company_id,
         branch_id: originalSale.branch_id,
         user_id: userRecord.id,
         customer_id: originalSale.customer_id,
-        invoice_number: `INV-${action_type.toUpperCase()}-${Date.now().toString().slice(-6)}`,
+        invoice_number: adjTicket,
         ticket_number: adjTicket,
         parent_sale_id: originalSale.id,
         status: newStatus,
@@ -129,8 +139,27 @@ export async function POST(request: Request) {
         change_amount: 0,
         notes: `Adjustment for ${origTicket}: ${reason}`,
       })
-      .select()
-      .maybeSingle()
+
+    if (adjFullErr) {
+      await admin
+        .from("sales")
+        .insert({
+          company_id: userRecord.company_id,
+          branch_id: originalSale.branch_id,
+          user_id: userRecord.id,
+          customer_id: originalSale.customer_id,
+          invoice_number: adjTicket,
+          status: newStatus,
+          payment_method: originalSale.payment_method,
+          subtotal: -Number(originalSale.subtotal || 0),
+          tax_amount: -Number(originalSale.tax_amount || 0),
+          discount_amount: 0,
+          total_amount: -Number(originalSale.total_amount || 0),
+          amount_paid: -Number(originalSale.amount_paid || 0),
+          change_amount: 0,
+          notes: `Adjustment for ${origTicket}: ${reason}`,
+        })
+    }
 
     // 5. Restore stock movements for tracked inventory
     if (originalSale.sale_items && Array.isArray(originalSale.sale_items)) {

@@ -71,16 +71,26 @@ export async function POST(request: Request) {
     // 4. Query sale record within tenant
     let saleQuery = admin
       .from("sales")
-      .select("id, ticket_number, user_id, reprint_count, invoice_number")
+      .select("*")
       .eq("company_id", userRecord.company_id)
 
     if (sale_id) {
       saleQuery = saleQuery.eq("id", sale_id)
     } else {
-      saleQuery = saleQuery.eq("ticket_number", ticket_number)
+      saleQuery = saleQuery.eq("invoice_number", ticket_number)
     }
 
-    const { data: saleData } = await saleQuery.maybeSingle()
+    let { data: saleData } = await saleQuery.maybeSingle()
+
+    if (!saleData && !sale_id && ticket_number) {
+      const { data: byTicket } = await admin
+        .from("sales")
+        .select("*")
+        .eq("company_id", userRecord.company_id)
+        .eq("ticket_number", ticket_number)
+        .maybeSingle()
+      saleData = byTicket
+    }
 
     if (!saleData) {
       return NextResponse.json({ error: "Sale record not found" }, { status: 404 })
@@ -96,11 +106,15 @@ export async function POST(request: Request) {
 
     const nextReprintCount = (Number(saleData.reprint_count) || 0) + 1
 
-    // 5. Update reprint_count on sale
-    await admin
-      .from("sales")
-      .update({ reprint_count: nextReprintCount })
-      .eq("id", saleData.id)
+    // 5. Update reprint_count on sale (ignore if column not yet migrated)
+    try {
+      await admin
+        .from("sales")
+        .update({ reprint_count: nextReprintCount })
+        .eq("id", saleData.id)
+    } catch {
+      // Optional if column is not yet added
+    }
 
     // 6. Record in audit_logs
     const clientIp = getClientIp(request)

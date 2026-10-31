@@ -79,13 +79,7 @@ export async function GET(request: Request) {
     let salesQuery = admin
       .from("sales")
       .select(`
-        id,
-        invoice_number,
-        ticket_number,
-        payment_method,
-        status,
-        created_at,
-        user_id,
+        *,
         user:users(id, full_name, email),
         sale_items (
           id,
