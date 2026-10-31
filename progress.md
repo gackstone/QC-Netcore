@@ -25,6 +25,7 @@
 | **WS4: Responsive UI** | POS Mobile & Tablet Redesign | Completed | `src/app/(dashboard)/pos/page.tsx` | Floating sticky cart bar, 2-col phone, 3-4 col tablet |
 | **WS4: Responsive UI** | Entity Pages (Inventory, Suppliers, etc.) | Completed | 12 entity pages across dashboard | Contained scroll, responsive filter cards, responsive headers |
 | **WS4: Responsive UI** | Mobile & Tablet Chevron Toggle & Persisted Rail | Completed | `sidebar.tsx`, `header.tsx`, `sidebar-store.ts`, `types/sidebar.ts` | Mobile `<` drawer collapse, tablet `<` / `>` rail toggle with localStorage persistence, accessible focus trap; desktop frozen |
+| **WS4: Responsive UI** | Floating Header-Menu Drawer (Arcade Fx Pattern) | Completed | `src/config/navigation.ts`, `live-clock.tsx`, `mobile-drawer.tsx`, `header.tsx`, `sidebar.tsx`, `dashboard-layout.tsx` | Mobile & tablet floating inset drawer with live ticking clock, active bar indicator, pinned red sign-out, header search trigger; desktop 100% frozen (16/16 exact byte-matches) |
 | **Deployment Sync** | Merge to main & push to GitHub remotes | Completed | Git repository | Deployment sync for live production |
 
 ---
@@ -86,6 +87,24 @@
   - Built resilient fallback query without relation embed to guarantee 200 response under any schema state.
   - Added composite index `idx_sales_reports_composite` on `(company_id, status, created_at DESC)`.
   - Enforced strict tenant and cashier scoping on branch and user parameters.
+
+### [2026-10-31] Workstream 4.2: Mobile & Tablet Floating Header-Menu Drawer (Arcade Fx Pattern)
+- **Files Touched**:
+  - `src/config/navigation.ts`
+  - `src/components/layout/live-clock.tsx`
+  - `src/components/layout/mobile-drawer.tsx`
+  - `src/components/layout/header.tsx`
+  - `src/components/layout/sidebar.tsx`
+  - `src/components/layout/dashboard-layout.tsx`
+- **Changes**:
+  - Rebuilt the floating header-menu drawer pattern inspired by Arcade Fx with QC POS branding and design tokens.
+  - Floating Inset Drawer (< 1024px): Inset ~12px (`top-3 bottom-3 left-3`), large rounded corners (`rounded-[28px]`), clamped width (260px - 340px), subtle border and deep shadow (`shadow-2xl shadow-black/40`) over blurred backdrop (`backdrop-blur-xs bg-black/60`).
+  - Drawer Header: Live ticking clock (monospace digits, accent blue, ticking every second), localized full date, and company/branch subtitle.
+  - Hydration-safe (#418): Clock and date render a placeholder during SSR and mount tick interval strictly inside `useEffect`.
+  - Navigation Items: 48px rows (`h-12`), rounded-xl; active row has bold bright label, accent-coloured icon, and a thin rounded vertical accent bar on the left edge with faint highlight background.
+  - Pinned Sign Out: Pinned at bottom of drawer panel, full-width red-tinted button (`bg-destructive/10`, `border-destructive/20`, `text-destructive`) with logout icon.
+  - Sticky Mobile Header: Rounded-square outlined buttons (`h-10 w-10 rounded-xl border border-border/60`) for hamburger menu and search trigger on the left; notification bell with unread red badge dot, theme toggle, and profile avatar on the right.
+  - Desktop Parity: Viewport >= 1024px is 100% frozen; verified against 16 baseline screenshots with 16/16 exact byte matches.
 
 ### [2026-10-31] Workstream 4.1: Mobile & Tablet Sidebar Chevron Toggle
 - **Files**:

@@ -1,12 +1,22 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/hooks/use-auth"
 import { useOfflineStore } from "@/stores/offline-store"
 import { getInitials } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Menu, Wifi, WifiOff, Bell, LogOut, User as UserIcon, Store } from "lucide-react"
+import {
+  Menu,
+  Search,
+  Wifi,
+  WifiOff,
+  Bell,
+  LogOut,
+  User as UserIcon,
+  Store,
+} from "lucide-react"
 import { ThemeToggle, ThemeSegmented } from "@/components/theme/theme-toggle"
 
 interface HeaderProps {
@@ -15,6 +25,7 @@ interface HeaderProps {
 }
 
 export function Header({ onMenuClick, title }: HeaderProps) {
+  const router = useRouter()
   const { user, company, branch, signOut } = useAuth()
   const isOnline = useOfflineStore((s) => s.isOnline)
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false)
@@ -26,38 +37,68 @@ export function Header({ onMenuClick, title }: HeaderProps) {
         setProfileMenuOpen(false)
       }
     }
-    document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [])
+    if (profileMenuOpen) {
+      document.addEventListener("mousedown", handleClickOutside)
+      return () => document.removeEventListener("mousedown", handleClickOutside)
+    }
+  }, [profileMenuOpen])
+
+  const handleSearchClick = () => {
+    // Focus search input on active screen if present
+    const searchInput = document.querySelector<HTMLInputElement>(
+      'input[type="search"], input[placeholder*="Search"], input[placeholder*="search"]'
+    )
+    if (searchInput) {
+      searchInput.focus()
+      searchInput.scrollIntoView({ behavior: "smooth", block: "center" })
+    } else {
+      router.push("/products")
+    }
+  }
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 sm:gap-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-3 sm:px-4 md:px-6">
-      <Button
-        id="header-menu-button"
-        variant="ghost"
-        size="icon"
-        className="lg:hidden h-11 w-11 shrink-0"
-        onClick={onMenuClick}
-        aria-label="Toggle navigation menu"
-      >
-        <Menu className="h-5 w-5" />
-      </Button>
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 sm:gap-3 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-3 sm:px-4 md:px-6">
+      {/* Mobile/Tablet Left Action Buttons: Hamburger & Search (strictly hidden on desktop >= 1024px) */}
+      <div className="flex items-center gap-1.5 lg:hidden shrink-0">
+        <button
+          id="header-menu-button"
+          type="button"
+          onClick={onMenuClick}
+          aria-label="Open main menu"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-border/60 hover:bg-muted/60 text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
 
-      <div className="flex-1 min-w-0">
+        <button
+          type="button"
+          onClick={handleSearchClick}
+          aria-label="Search products"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-border/60 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+        >
+          <Search className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Brand / Page Title Center */}
+      <div className="flex-1 min-w-0 px-1">
         {title && (
-          <h1 className="text-lg font-semibold truncate">{title}</h1>
+          <h1 className="text-base sm:text-lg font-semibold truncate tracking-tight">{title}</h1>
         )}
         {!title && company && (
-          <div className="flex items-center gap-2 truncate">
-            <span className="text-sm font-medium truncate">{company.name}</span>
+          <div className="flex items-center gap-1.5 truncate">
+            <span className="text-sm font-semibold truncate">{company.name}</span>
             {branch && (
-              <span className="text-xs text-muted-foreground truncate">/ {branch.name}</span>
+              <span className="text-xs text-muted-foreground truncate hidden sm:inline">
+                / {branch.name}
+              </span>
             )}
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      {/* Right Actions: Connectivity, Notifications, Theme, Profile */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <div className="flex items-center gap-1.5">
           {isOnline ? (
             <Wifi className="h-4 w-4 text-green-500" />
@@ -68,10 +109,19 @@ export function Header({ onMenuClick, title }: HeaderProps) {
             {isOnline ? "Online" : "Offline"}
           </span>
         </div>
-        <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl">
+
+        {/* Notification Bell (with red unread indicator dot) */}
+        <button
+          type="button"
+          aria-label="Notifications"
+          className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-border/60 hover:bg-muted/60 lg:border-0 lg:hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+        >
           <Bell className="h-4 w-4" />
-        </Button>
-        <ThemeToggle />
+          <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background" />
+        </button>
+
+        {/* Theme Toggle Button */}
+        <ThemeToggle className="[&>button]:border [&>button]:border-border/60 lg:[&>button]:border-0" />
 
         {/* User Profile Menu with Logout Button */}
         {user && (() => {
@@ -87,9 +137,9 @@ export function Header({ onMenuClick, title }: HeaderProps) {
                 onClick={() => setProfileMenuOpen((prev) => !prev)}
                 aria-label="Open profile menu"
                 aria-expanded={profileMenuOpen}
-                className="flex h-11 items-center gap-2 rounded-xl px-1.5 sm:px-2 hover:bg-accent transition-colors cursor-pointer shrink-0"
+                className="flex h-10 items-center gap-2 rounded-xl border border-border/60 hover:bg-muted/60 lg:border-0 lg:hover:bg-accent px-1.5 sm:px-2 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Avatar className="h-8 w-8">
+                <Avatar className="h-7 w-7 sm:h-8 sm:w-8">
                   <AvatarFallback className="text-xs bg-primary text-primary-foreground font-semibold">
                     {getInitials(firstName, lastName)}
                   </AvatarFallback>
@@ -128,23 +178,23 @@ export function Header({ onMenuClick, title }: HeaderProps) {
                     <ThemeSegmented className="w-full justify-between" />
                   </div>
 
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setProfileMenuOpen(false)
-                    signOut()
-                  }}
-                  className="flex w-full min-h-[40px] items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>Sign Out</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )
-      })()}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false)
+                      signOut()
+                    }}
+                    className="flex w-full min-h-[40px] items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )
+        })()}
       </div>
     </header>
   )

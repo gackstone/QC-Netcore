@@ -3,6 +3,7 @@
 import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Sidebar } from "./sidebar"
+import { MobileDrawer } from "./mobile-drawer"
 import { Header } from "./header"
 import { useAuth } from "@/hooks/use-auth"
 import { useSidebarStore } from "@/stores/sidebar-store"
@@ -53,6 +54,7 @@ export function DashboardLayout({ children, title }: DashboardLayoutProps) {
   return (
     <div className="min-h-screen flex w-full bg-background text-foreground">
       <Sidebar />
+      <MobileDrawer />
       <div className="flex-1 min-w-0 flex flex-col">
         <Header
           onMenuClick={toggleMobileOpen}
