@@ -22,6 +22,7 @@ export function MobileDrawer() {
   const { isMobileOpen, setMobileOpen } = useSidebarStore()
   const drawerRef = React.useRef<HTMLDivElement>(null)
   const closeButtonRef = React.useRef<HTMLButtonElement>(null)
+  const [isSigningOut, setIsSigningOut] = React.useState(false)
 
   // Close drawer on route change
   React.useEffect(() => {
@@ -249,18 +250,31 @@ export function MobileDrawer() {
           )}
         </div>
 
-        {/* 3. Pinned Bottom Sign Out Button */}
-        <div className="shrink-0 p-3 border-t border-border/50 bg-muted/20">
+        {/* 3. Pinned Bottom Sign Out Button (Image 2 Target Match) */}
+        <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] border-t border-border/50 bg-muted/20">
           <button
             type="button"
-            onClick={() => {
-              setMobileOpen(false)
-              signOut()
+            aria-label="Sign Out"
+            disabled={isSigningOut}
+            onClick={async () => {
+              if (isSigningOut) return
+              setIsSigningOut(true)
+              try {
+                setMobileOpen(false)
+                await signOut()
+              } catch {
+                setIsSigningOut(false)
+              }
             }}
-            className="w-full flex h-11 items-center justify-center gap-2 rounded-xl bg-destructive/10 hover:bg-destructive/15 active:scale-[0.98] border border-destructive/20 text-destructive text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive cursor-pointer"
+            className={cn(
+              "mobile-signout-btn w-full flex h-11 min-h-[44px] items-center justify-center px-4 rounded-xl",
+              "font-bold text-[17px] leading-normal tracking-tight shadow-sm select-none",
+              "transition-colors duration-150 motion-reduce:transition-none cursor-pointer",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--signout-ring)] focus-visible:ring-offset-2",
+              "disabled:opacity-75 disabled:pointer-events-none"
+            )}
           >
-            <LogOut className="h-4 w-4" />
-            <span>Sign Out</span>
+            <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
           </button>
         </div>
       </div>

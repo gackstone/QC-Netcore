@@ -28,6 +28,7 @@
 | **WS4: Responsive UI** | Floating Header-Menu Drawer (Arcade Fx Pattern) | Completed | `src/config/navigation.ts`, `live-clock.tsx`, `mobile-drawer.tsx`, `header.tsx`, `sidebar.tsx`, `dashboard-layout.tsx` | Mobile & tablet floating inset drawer with live ticking clock, active bar indicator, pinned red sign-out, header search trigger; desktop 100% frozen (16/16 exact byte-matches) |
 | **WS5: Auth & Signup** | Multi-Tenant Self-Service Sign-Up & /setup Decoupling | Completed | `src/components/auth/auth-portal.tsx`, `src/app/signup/page.tsx`, `public/landing.html`, `landing/index.html`, `src/app/setup/page.tsx`, `src/app/api/auth/signup/route.ts`, `019_signup_cleanup_and_email_verifications.sql` | Decouples sign-up from /setup bootstrap; establishes dedicated /signup route; updates landing CTAs; enables atomic owner profile upsert and direct /dashboard redirect |
 | **WS6: Responsive Modals** | Centralized Bottom-Sheet Dialog Primitive & Grid Stacks | Completed | `src/components/ui/dialog.tsx`, `src/app/globals.css`, `src/app/(dashboard)/products/page.tsx`, `customers`, `suppliers`, `expenses`, `branches`, `users`, `demo/products` | Transforms modals on mobile (< 640px) into full-width bottom sheets with pull indicator and safe-area padding; tablet & desktop centered cards; desktop (>= 1024px) 100% frozen |
+| **WS7: Sign Out Button** | Mobile & Tablet Drawer Sign Out Pill & White Label | Completed | `src/app/globals.css`, `src/components/layout/mobile-drawer.tsx` | Resolves invisible label (red-on-red fallback); renders solid red pill with centered white label ("Sign Out"), 44px min height, safe-area inset, double-tap lock; desktop frozen |
 | **Deployment Sync** | Merge to main & push to GitHub remotes | Completed | Git repository | Deployment sync for live production |
 
 ---
@@ -45,6 +46,7 @@
 | **G. React #418** | Hydration mismatch error in browser console | `localStorage` state read during SSR render phase | Resolved | Deferred storage reads to `useEffect` post-mount; `suppressHydrationWarning` on `html` and `body` |
 | **H. Mobile/Tablet UI**| Sidebar stuck open (57% width), content clipped | Desktop fixed rail used on mobile without media queries | Resolved | Responsive off-canvas drawer with backdrop below 1024px; desktop frozen with 16/16 verified pixel matches |
 | **I. Mobile Modals Off-Center** | Dialog top-left anchored at screen center (50%/50%), clipping title and form off-screen | Collision between Tailwind v4 `translate` and legacy `@keyframes animate-in` specifying `transform: scale(1)` | Resolved | Decoupled scale property in `globals.css`; responsive bottom-sheet layout on mobile (< 640px) and centered cards on sm/lg |
+| **J. Mobile Active Nav Item Glare** | Active "Dashboard" nav item has subtle contrast in bright direct outdoor sunlight | Primary blue 10% opacity pill background | Open | Under review; preserve current design system tokens |
 
 ---
 
@@ -73,6 +75,25 @@
 ---
 
 ## 5. Change Log
+
+### [2026-10-31] Workstream 7: Mobile & Tablet Drawer Sign Out Button UI Fix (Target Image 2 Match)
+- **Branch**: `fix/mobile-signout-button`
+- **Files Touched**:
+  - `src/app/globals.css`
+  - `src/components/layout/mobile-drawer.tsx`
+- **Changes**:
+  - Diagnosed missing label on mobile drawer: Tailwind v4 opacity fallback rendered button with solid red background (`var(--destructive)`) while label used `text-destructive` (`var(--destructive)`), resulting in 1.00:1 contrast (red text on red background = invisible).
+  - Defined explicit design tokens in `globals.css`:
+    - Light Theme (`:root`): `--signout-bg: #ef4444`, `--signout-fg: #ffffff`, `--signout-hover: #dc2626`, `--signout-active: #b91c1c`, `--signout-ring: rgba(239, 68, 68, 0.4)`
+    - Dark Theme (`.dark`, `[data-theme="dark"]`): `--signout-bg: #dc2626` (WCAG AA 4.83:1 contrast against white), `--signout-fg: #ffffff`, `--signout-hover: #b91c1c`, `--signout-active: #991b1b`, `--signout-ring: rgba(220, 38, 38, 0.5)`
+  - Created `.mobile-signout-btn` class with explicit CSS variables, hover/active media queries (`@media (hover: hover)`), and focus-visible ring.
+  - Updated `src/components/layout/mobile-drawer.tsx`:
+    - Centered, pure white label "Sign Out" in `font-bold` (700) weight and 17px size (`text-[17px]`).
+    - Removed icon to match Image 2 target specification.
+    - Touch target: `h-11 min-h-[44px]` with rounded corners (`rounded-xl`).
+    - Added safe-area padding: `pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]`.
+    - Added `isSigningOut` state with double-tap lock and friendly loading text ("Signing out...").
+  - Verified 0 pixel desktop regression (viewports >= 1024px strictly frozen in `sidebar.tsx`).
 
 ### [2026-10-31] Workstreams 1, 2, 3 & 4: Multi-Tenant Onboarding, Subscriptions & Complimentary Access
 - **Branch**: `fix/atomic-signup-transaction`
