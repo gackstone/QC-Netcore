@@ -357,8 +357,14 @@ export function Sidebar() {
           >
             {/* Fixed Icon Column for Logo */}
             <div className="flex h-14 w-14 shrink-0 items-center justify-center">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-extrabold text-sm shadow-xs shadow-primary/30">
-                QC
+              <div className="flex h-8 w-8 items-center justify-center">
+                <img
+                  src="/logo.png"
+                  alt="Quantum POS"
+                  width={24}
+                  height={24}
+                  className="h-6 w-6 object-contain"
+                />
               </div>
             </div>
 

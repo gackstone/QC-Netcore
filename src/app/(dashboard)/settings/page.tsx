@@ -161,7 +161,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
@@ -179,6 +179,8 @@ export default function SettingsPage() {
         </Button>
       </div>
 
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+      <div className="space-y-6">
       <Link href="/settings/payments">
         <Card className="hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer">
           <CardContent className="flex items-center gap-4 py-4">
@@ -326,7 +328,9 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+      </div>
 
+      <div className="space-y-6">
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -430,6 +434,8 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+      </div>
+      </div>
 
       <div className="flex justify-end pb-8">
         <Button onClick={handleSave} disabled={saving} size="lg" className="gap-2">

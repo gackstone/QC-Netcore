@@ -19,8 +19,13 @@ import {
   Star,
   Trash2,
   CreditCard,
+  RefreshCcw,
 } from "lucide-react"
 import { ConnectChannelDialog } from "@/components/payments/connect-channel-dialog"
+import { PayheroConnectionCard } from "@/components/payments/payhero-connection-card"
+import { WalletCard } from "@/components/payments/wallet-card"
+import { FeeScheduleCard } from "@/components/payments/fee-schedule-card"
+import { TransactionsCard } from "@/components/payments/transactions-card"
 import type { PaymentChannel } from "@/types"
 
 const CHANNEL_TYPE_CONFIG = {
@@ -42,6 +47,7 @@ export default function PaymentsSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [connectDialogOpen, setConnectDialogOpen] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
   const fetchChannels = useCallback(async () => {
     if (!company) return
@@ -109,6 +115,28 @@ export default function PaymentsSettingsPage() {
     }
   }
 
+  async function handleImportChannels() {
+    setImporting(true)
+    try {
+      const res = await fetch("/api/payment-channels/import", { method: "POST" })
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to import channels")
+      }
+
+      const parts: string[] = []
+      if (data.imported) parts.push(`${data.imported} imported`)
+      if (data.reconnected) parts.push(`${data.reconnected} reconnected`)
+      toast.success(parts.length ? `Channels synced — ${parts.join(", ")}` : data.message || "Channels already up to date")
+      fetchChannels()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to import channels")
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const maskValue = (value: string | null): string => {
     if (!value) return ""
     if (value.length <= 4) return value
@@ -124,8 +152,12 @@ export default function PaymentsSettingsPage() {
         </p>
       </div>
 
+      <PayheroConnectionCard />
+
+      <WalletCard />
+
       <Card className="p-6">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-semibold flex items-center gap-2">
               <Smartphone className="h-5 w-5 text-green-600" />
@@ -135,10 +167,16 @@ export default function PaymentsSettingsPage() {
               Connect your M-Pesa Till, PayBill or supported bank payment channel to receive payments directly through Quantum POS.
             </p>
           </div>
-          <Button onClick={() => setConnectDialogOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Connect Payment Channel
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={handleImportChannels} disabled={importing}>
+              <RefreshCcw className={cn("h-4 w-4 mr-2", importing && "animate-spin")} />
+              {importing ? "Syncing..." : "Import from PayHero"}
+            </Button>
+            <Button onClick={() => setConnectDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Connect Payment Channel
+            </Button>
+          </div>
         </div>
 
         {loading ? (
@@ -228,6 +266,10 @@ export default function PaymentsSettingsPage() {
           </div>
         )}
       </Card>
+
+      <FeeScheduleCard />
+
+      <TransactionsCard />
 
       <Card className="p-6">
         <h2 className="text-lg font-semibold mb-2">How It Works</h2>

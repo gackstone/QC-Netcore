@@ -18,6 +18,7 @@ import toast from "react-hot-toast"
 type ChannelType = "till" | "paybill" | "bank"
 
 type Step = "guide" | "select" | "details" | "connecting" | "success"
+type ConnectMode = "register" | "manual"
 
 interface ConnectChannelDialogProps {
   open: boolean
@@ -28,7 +29,9 @@ interface ConnectChannelDialogProps {
 export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectChannelDialogProps) {
   const [step, setStep] = useState<Step>("guide")
   const [channelType, setChannelType] = useState<ChannelType | null>(null)
+  const [mode, setMode] = useState<ConnectMode>("register")
   const [copied, setCopied] = useState(false)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     display_name: "",
     till_number: "",
@@ -42,6 +45,8 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
   function reset() {
     setStep("guide")
     setChannelType(null)
+    setMode("register")
+    setSuccessMessage(null)
     setFormData({
       display_name: "",
       till_number: "",
@@ -73,7 +78,7 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
   async function handleSubmit() {
     setError(null)
 
-    if (!formData.payhero_channel_id) {
+    if (mode === "manual" && !formData.payhero_channel_id) {
       setError("PayHero Channel ID is required. Find this in your PayHero portal under Account > Payment Channels.")
       return
     }
@@ -96,19 +101,32 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
     setStep("connecting")
 
     try {
-      const res = await fetch("/api/payment-channels", {
+      const endpoint = mode === "register" ? "/api/payment-channels/register" : "/api/payment-channels"
+      const body =
+        mode === "register"
+          ? {
+              channel_type: channelType,
+              display_name: formData.display_name,
+              till_number: formData.till_number || null,
+              paybill_number: formData.paybill_number || null,
+              account_reference: formData.account_reference || null,
+              bank_name: formData.bank_name || null,
+            }
+          : {
+              channel_type: channelType,
+              payhero_channel_id: parseInt(formData.payhero_channel_id),
+              display_name: formData.display_name,
+              till_number: formData.till_number || null,
+              paybill_number: formData.paybill_number || null,
+              account_reference: formData.account_reference || null,
+              bank_name: formData.bank_name || null,
+              is_default: true,
+            }
+
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          channel_type: channelType,
-          payhero_channel_id: parseInt(formData.payhero_channel_id),
-          display_name: formData.display_name,
-          till_number: formData.till_number || null,
-          paybill_number: formData.paybill_number || null,
-          account_reference: formData.account_reference || null,
-          bank_name: formData.bank_name || null,
-          is_default: true,
-        }),
+        body: JSON.stringify(body),
       })
 
       const data = await res.json()
@@ -119,12 +137,13 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
         return
       }
 
+      setSuccessMessage(data.message || null)
       setStep("success")
-      toast.success("Payment channel connected!")
+      toast.success(data.message || "Payment channel connected!")
       setTimeout(() => {
         handleOpenChange(false)
         onSuccess()
-      }, 1500)
+      }, 2000)
     } catch {
       setStep("details")
       setError("Network error. Please try again.")
@@ -230,7 +249,8 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
                 <div>
                   <p className="font-medium text-sm">Connect Here</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Come back here and paste your Channel ID to connect your shop.
+                    Come back here to register the channel with PayHero directly — or paste an
+                    existing Channel ID if you already created one.
                   </p>
                 </div>
               </div>
@@ -249,7 +269,7 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
                 Cancel
               </Button>
               <Button className="flex-1" onClick={() => setStep("select")}>
-                I Have My Channel ID
+                Get Started
               </Button>
             </div>
           </div>
@@ -285,21 +305,64 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
 
         {step === "details" && channelType && (
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="payhero_channel_id">
-                PayHero Channel ID <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="payhero_channel_id"
-                type="number"
-                placeholder="e.g. 911"
-                value={formData.payhero_channel_id}
-                onChange={(e) => setFormData({ ...formData, payhero_channel_id: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">
-                Find this in your PayHero portal under Account &gt; Payment Channels
-              </p>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("register")
+                  setError(null)
+                }}
+                className={cn(
+                  "rounded-md px-3 py-2 text-xs font-medium transition-colors min-h-[36px]",
+                  mode === "register"
+                    ? "bg-background shadow-sm text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Register with PayHero
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("manual")
+                  setError(null)
+                }}
+                className={cn(
+                  "rounded-md px-3 py-2 text-xs font-medium transition-colors min-h-[36px]",
+                  mode === "manual"
+                    ? "bg-background shadow-sm text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                I have a Channel ID
+              </button>
             </div>
+
+            {mode === "register" && (
+              <p className="text-xs text-muted-foreground">
+                Quantum POS will register this channel through the PayHero API using your connected
+                account credentials. New channels may show <span className="font-medium">Pending</span>{" "}
+                until PayHero approves them.
+              </p>
+            )}
+
+            {mode === "manual" && (
+              <div className="space-y-2">
+                <Label htmlFor="payhero_channel_id">
+                  PayHero Channel ID <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="payhero_channel_id"
+                  type="number"
+                  placeholder="e.g. 911"
+                  value={formData.payhero_channel_id}
+                  onChange={(e) => setFormData({ ...formData, payhero_channel_id: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Find this in your PayHero portal under Account &gt; Payment Channels
+                </p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="display_name">
@@ -392,7 +455,9 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
                 Back
               </Button>
               <Button className="flex-1" onClick={handleSubmit}>
-                Connect {channelType === "till" ? "Till" : channelType === "paybill" ? "PayBill" : "Bank"}
+                {mode === "register"
+                  ? "Register with PayHero"
+                  : `Connect ${channelType === "till" ? "Till" : channelType === "paybill" ? "PayBill" : "Bank"}`}
               </Button>
             </div>
           </div>
@@ -409,9 +474,12 @@ export function ConnectChannelDialog({ open, onOpenChange, onSuccess }: ConnectC
           <div className="flex flex-col items-center py-8 space-y-4">
             <CheckCircle2 className="h-12 w-12 text-green-600" />
             <div className="text-center">
-              <p className="text-lg font-bold text-green-600">Connected!</p>
+              <p className="text-lg font-bold text-green-600">
+                {successMessage?.toLowerCase().includes("pending") ? "Submitted!" : "Connected!"}
+              </p>
               <p className="text-sm text-muted-foreground mt-1">
-                Your payment channel is now active and set as default
+                {successMessage ||
+                  "Your payment channel is now active and set as default"}
               </p>
             </div>
           </div>

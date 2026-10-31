@@ -201,6 +201,16 @@
   }
 }
 
+@keyframes qcFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
 @keyframes animate-in {
   from {
     opacity: 0;

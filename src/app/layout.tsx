@@ -59,7 +59,7 @@ export default function RootLayout({
         {/* Anti-flash inline theme script executed synchronously before render */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var k='quantum-theme';var s=localStorage.getItem(k);var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var r=(s==='dark'||(s!=='light'&&d))?'dark':'light';var el=document.documentElement;el.setAttribute('data-theme',r);if(r==='dark'){el.classList.add('dark');}else{el.classList.remove('dark');}el.style.colorScheme=r;var sm=localStorage.getItem('quantum-sidebar-mode');if(sm){el.setAttribute('data-sidebar-mode',sm);}}catch(e){}})();`,
+            __html: `(function(){try{var k='quantum-theme';var s=localStorage.getItem(k);var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var r=(s==='dark'||(s==='system'&&d))?'dark':'light';var el=document.documentElement;el.setAttribute('data-theme',r);if(r==='dark'){el.classList.add('dark');}else{el.classList.remove('dark');}el.style.colorScheme=r;var sm=localStorage.getItem('quantum-sidebar-mode');if(sm){el.setAttribute('data-sidebar-mode',sm);}}catch(e){}})();`,
           }}
         />
         <script
@@ -69,7 +69,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        <ThemeProvider defaultTheme="system">
+        <ThemeProvider defaultTheme="light">
           {children}
           <PwaProvider />
           <Toaster

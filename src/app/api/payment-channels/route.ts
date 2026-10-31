@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
-import { createClient } from "@supabase/supabase-js"
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 export async function GET() {
   try {
@@ -45,6 +40,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const supabaseAdmin = getSupabaseAdmin()
+
   try {
     const supabase = await createServerSupabaseClient()
 
@@ -132,6 +129,8 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const supabaseAdmin = getSupabaseAdmin()
+
   try {
     const supabase = await createServerSupabaseClient()
 
@@ -196,6 +195,8 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const supabaseAdmin = getSupabaseAdmin()
+
   try {
     const supabase = await createServerSupabaseClient()
 

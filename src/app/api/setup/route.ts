@@ -1,12 +1,9 @@
-import { createClient } from "@supabase/supabase-js"
 import { NextResponse } from "next/server"
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+import { getSupabaseAdmin } from "@/lib/supabase/admin"
 
 export async function GET() {
+  const supabaseAdmin = getSupabaseAdmin()
+
   try {
     const { count } = await supabaseAdmin
       .from("users")
@@ -23,15 +20,21 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const supabaseAdmin = getSupabaseAdmin()
   let createdUserId: string | null = null
 
   try {
     const body = await request.json()
-    const { company_name, phone, email, address, city, currency, admin_name, admin_email, admin_password } = body
+    const { company_name, phone, email, address, city, currency, admin_name, admin_email, admin_password, business_type } = body
 
     if (!company_name || !admin_name || !admin_email || !admin_password) {
       return NextResponse.json({ error: "Company name, admin name, email, and password are required" }, { status: 400 })
     }
+
+    const sanitizedBusinessType =
+      typeof business_type === "string" && business_type.trim().length > 0
+        ? business_type.trim().slice(0, 48)
+        : null
 
     const { count } = await supabaseAdmin
       .from("users")
@@ -56,6 +59,7 @@ export async function POST(request: Request) {
           tax_rate: 16.00,
           tax_inclusive: false,
           low_stock_threshold: 10,
+          business_type: sanitizedBusinessType,
         },
       })
       .select()

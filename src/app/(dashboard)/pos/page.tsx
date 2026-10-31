@@ -233,6 +233,19 @@ export default function POSPage() {
     return sale.id
   }, [items, user, branch, company, getSubtotal, getTaxAmount, getTotal])
 
+  const cancelPendingSale = useCallback(async (saleId: string) => {
+    try {
+      await fetch("/api/pos/pending-sale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ sale_id: saleId }),
+      })
+    } catch {
+      // Best-effort cleanup — a stale pending sale is harmless.
+    }
+  }, [])
+
   const completeMpesaSale = useCallback(async (saleId: string, mpesaReceipt: string) => {
     if (!user || !branch || !company) return
     if (processing) return
@@ -371,17 +384,39 @@ export default function POSPage() {
     createSale()
   }, [processing, items, user, branch, company, paymentMethod, createPendingSale, createSale])
 
-  const handleMpesaSuccess = useCallback((mpesaReceipt: string) => {
-    setMpesaDialogOpen(false)
-    if (pendingSaleId) {
-      completeMpesaSale(pendingSaleId, mpesaReceipt)
-    }
-  }, [pendingSaleId, completeMpesaSale])
+  const handleMpesaSuccess = useCallback(
+    (mpesaReceipt: string, receipt: ReceiptData | null) => {
+      setMpesaDialogOpen(false)
+      // The pending sale was already finalized server-side (callback/status
+      // route) — stock deducted, ticket issued, receipt built. Never create a
+      // second sale here.
+      if (receipt) {
+        toast.success(`Sale completed! Ticket: ${receipt.ticketNumber || receipt.invoiceNumber}`)
+        setCurrentReceipt(receipt)
+        setReceiptOpen(true)
+        checkoutIdempotencyKeyRef.current = null
+        clearCart()
+        pendingInvoiceRef.current = null
+        setPendingSaleId(null)
+      } else if (pendingSaleId) {
+        completeMpesaSale(pendingSaleId, mpesaReceipt)
+      } else {
+        toast.success("Payment received")
+        clearCart()
+        pendingInvoiceRef.current = null
+        setPendingSaleId(null)
+      }
+    },
+    [clearCart, pendingSaleId, completeMpesaSale]
+  )
 
   const handleMpesaFailed = useCallback(() => {
+    if (pendingSaleId) {
+      cancelPendingSale(pendingSaleId)
+    }
     pendingInvoiceRef.current = null
     setPendingSaleId(null)
-  }, [])
+  }, [pendingSaleId, cancelPendingSale])
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {

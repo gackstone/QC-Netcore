@@ -7,7 +7,7 @@ const STORAGE_KEY = "quantum-theme"
 const ThemeContext = React.createContext<ThemeContextValue | undefined>(undefined)
 
 export function getSystemTheme(): ResolvedTheme {
-  if (typeof window === "undefined") return "dark"
+  if (typeof window === "undefined") return "light"
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 }
 
@@ -38,12 +38,12 @@ interface ThemeProviderProps {
 
 export function ThemeProvider({
   children,
-  defaultTheme = "system",
+  defaultTheme = "light",
   storageKey = STORAGE_KEY,
 }: ThemeProviderProps) {
   const [theme, setThemeState] = React.useState<Theme>(defaultTheme)
   const [resolvedTheme, setResolvedTheme] = React.useState<ResolvedTheme>(
-    defaultTheme === "light" ? "light" : "dark"
+    defaultTheme === "dark" ? "dark" : "light"
   )
 
   const setTheme = React.useCallback(
