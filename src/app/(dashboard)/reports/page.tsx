@@ -14,7 +14,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { formatCurrency } from "@/lib/utils"
-import type { Product } from "@/types"
 import toast from "react-hot-toast"
 import {
   TrendingUp,
@@ -119,7 +118,7 @@ export default function ReportsPage() {
           .eq("sales.status", "completed"),
         supabase
           .from("products")
-          .select("id, name, sku, min_stock, track_stock, is_active")
+          .select("*")
           .eq("company_id", company.id)
           .eq("is_active", true)
           .is("deleted_at", null),
@@ -196,41 +195,50 @@ export default function ReportsPage() {
           .slice(0, 10)
       )
 
-      const allProducts = (productsRes.data || []) as Array<{
-        id: string
-        name: string
-        sku: string
-        min_stock: number
-        track_stock: boolean
-        is_active: boolean
-      }>
+      const allProducts = (productsRes.data || []) as Array<Record<string, unknown>>
 
-      const trackedProducts = allProducts.filter((p) => p.track_stock)
+      const trackedProducts = allProducts.filter((p) => Boolean(p.track_stock))
 
       const lowStock: LowStockProduct[] = []
 
       for (const product of trackedProducts) {
+        const productId = String(product.id)
+        const minStock =
+          Number(product.min_stock ?? product.min_stock_level ?? product.reorder_level) || 0
+
         const { data: stockData } = await supabase
           .from("stock_movements")
           .select("type, quantity")
-          .eq("product_id", product.id)
+          .eq("product_id", productId)
           .eq("company_id", company.id)
           .eq("branch_id", branch.id)
 
-        let currentStock = 0
+        let currentStock =
+          !stockData || stockData.length === 0 ? Number(product.stock_quantity) || 0 : 0
+
         for (const movement of stockData || []) {
-          if (movement.type === "in") currentStock += movement.quantity
-          else if (movement.type === "out") currentStock -= movement.quantity
-          else if (movement.type === "adjustment") currentStock = movement.quantity
+          const qty = Number(movement.quantity) || 0
+          if (movement.type === "in" || movement.type === "purchase" || movement.type === "return") {
+            currentStock += Math.abs(qty)
+          } else if (
+            movement.type === "out" ||
+            movement.type === "sale" ||
+            movement.type === "damage" ||
+            movement.type === "transfer"
+          ) {
+            currentStock -= Math.abs(qty)
+          } else if (movement.type === "adjustment") {
+            currentStock += qty
+          }
         }
 
-        if (currentStock <= product.min_stock) {
+        if (currentStock <= minStock) {
           lowStock.push({
-            id: product.id,
-            name: product.name,
-            sku: product.sku,
+            id: productId,
+            name: String(product.name || ""),
+            sku: String(product.sku || ""),
             current_stock: currentStock,
-            min_stock: product.min_stock,
+            min_stock: minStock,
           })
         }
       }
@@ -249,7 +257,7 @@ export default function ReportsPage() {
       )
     } catch (error) {
       toast.error("Failed to load reports")
-      console.error(error)
+      console.error("[Reports] Failed to load reports:", error)
     } finally {
       setLoading(false)
     }
@@ -520,7 +528,7 @@ export default function ReportsPage() {
                             {product.min_stock}
                           </td>
                           <td className="px-3 py-2 text-right">
-                            {product.current_stock === 0 ? (
+                            {product.current_stock <= 0 ? (
                               <Badge
                                 className="bg-red-100 text-red-800 border border-red-200 text-xs"
                               >

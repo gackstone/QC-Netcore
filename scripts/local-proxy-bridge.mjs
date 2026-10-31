@@ -57,7 +57,7 @@ export function connectViaSocks5(targetHost, targetPort) {
   })
 }
 
-export async function startLocalProxyBridge(port = BRIDGE_PORT) {
+export async function startLocalProxyBridge(port = BRIDGE_PORT, { unref = false } = {}) {
   // Check if SOCKS5 at 192.168.43.1:1080 is reachable
   const socksReachable = await new Promise((resolve) => {
     const s = net.connect(SOCKS_PORT, SOCKS_HOST)
@@ -132,6 +132,7 @@ export async function startLocalProxyBridge(port = BRIDGE_PORT) {
       resolve(`http://127.0.0.1:${port}`)
     })
     server.listen(port, "127.0.0.1", () => {
+      if (unref) server.unref()
       resolve(`http://127.0.0.1:${port}`)
     })
   })

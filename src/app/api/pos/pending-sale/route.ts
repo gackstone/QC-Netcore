@@ -7,6 +7,15 @@ import { authenticate } from "@/lib/payments/route-auth"
 // sales UPDATE RLS policy requires manager+, while cashiers create these
 // pending sales at the POS.
 
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  return (
+    error.code === "PGRST204" ||
+    error.code === "42703" ||
+    Boolean(error.message && /schema cache|column .* does not exist/i.test(error.message))
+  )
+}
+
 export async function POST(request: Request) {
   try {
     const auth = await authenticate(["owner", "admin", "manager", "cashier"])
@@ -42,20 +51,47 @@ export async function POST(request: Request) {
       )
     }
 
+    const nowIso = new Date().toISOString()
+
     // CAS on status='pending' so a late-arriving payment callback cannot race
     // this cancellation into a double state change.
-    const { data: updated } = await admin
+    let { data: updated, error: updateError } = await admin
       .from("sales")
       .update({
         status: "cancelled",
         void_reason: "M-Pesa payment failed or cancelled",
-        voided_at: new Date().toISOString(),
+        voided_at: nowIso,
         voided_by: auth.profile.id,
+        updated_at: nowIso,
       })
       .eq("id", saleId)
       .eq("status", "pending")
       .select("id, status")
       .maybeSingle()
+
+    if (isMissingColumnError(updateError)) {
+      const retry = await admin
+        .from("sales")
+        .update({
+          status: "cancelled",
+          notes: "M-Pesa payment failed or cancelled",
+          updated_at: nowIso,
+        })
+        .eq("id", saleId)
+        .eq("status", "pending")
+        .select("id, status")
+        .maybeSingle()
+      updated = retry.data
+      updateError = retry.error
+    }
+
+    if (updateError) {
+      console.error("[PendingSale] Failed to cancel pending sale:", updateError)
+      return NextResponse.json(
+        { error: "Failed to cancel pending sale" },
+        { status: 500 }
+      )
+    }
 
     if (!updated) {
       return NextResponse.json(

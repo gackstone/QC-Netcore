@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { cn, formatCurrency, formatDate } from "@/lib/utils"
+import { formatCurrency, formatDate } from "@/lib/utils"
 import { expenseSchema, type ExpenseInput } from "@/lib/validations"
 import { ITEMS_PER_PAGE, EXPENSE_CATEGORIES } from "@/lib/constants"
 import type { Expense } from "@/types"
@@ -42,8 +42,17 @@ import {
 } from "lucide-react"
 import toast from "react-hot-toast"
 
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  return (
+    error.code === "PGRST204" ||
+    error.code === "42703" ||
+    Boolean(error.message && /schema cache|column .* does not exist/i.test(error.message))
+  )
+}
+
 export default function ExpensesPage() {
-  const { company, branch } = useAuth()
+  const { user, company, branch } = useAuth()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -71,29 +80,50 @@ export default function ExpensesPage() {
     if (!company || !branch) return
     setLoading(true)
 
-    let query = supabase
-      .from("expenses")
-      .select("*", { count: "exact" })
-      .eq("company_id", company.id)
-      .eq("branch_id", branch.id)
-      .is("deleted_at", null)
+    const buildQuery = (includeNotesInSearch: boolean) => {
+      let q = supabase
+        .from("expenses")
+        .select("*", { count: "exact" })
+        .eq("company_id", company.id)
+        .eq("branch_id", branch.id)
+        .is("deleted_at", null)
 
-    if (debouncedSearch) {
-      query = query.or(
-        `description.ilike.%${debouncedSearch}%,category.ilike.%${debouncedSearch}%,notes.ilike.%${debouncedSearch}%`
-      )
-    }
+      if (debouncedSearch) {
+        q = q.or(
+          includeNotesInSearch
+            ? `description.ilike.%${debouncedSearch}%,category.ilike.%${debouncedSearch}%,notes.ilike.%${debouncedSearch}%`
+            : `description.ilike.%${debouncedSearch}%,category.ilike.%${debouncedSearch}%`
+        )
+      }
 
-    if (categoryFilter !== "all") {
-      query = query.eq("category", categoryFilter)
+      if (categoryFilter !== "all") {
+        q = q.eq("category", categoryFilter)
+      }
+
+      return q
     }
 
     const from = (page - 1) * ITEMS_PER_PAGE
-    const { data, count, error } = await query
+    let { data, count, error } = await buildQuery(true)
       .order("expense_date", { ascending: false })
       .range(from, from + ITEMS_PER_PAGE - 1)
 
+    if (debouncedSearch && isMissingColumnError(error)) {
+      const retry = await buildQuery(false)
+        .order("expense_date", { ascending: false })
+        .range(from, from + ITEMS_PER_PAGE - 1)
+      data = retry.data
+      count = retry.count
+      error = retry.error
+    }
+
     if (error) {
+      console.error("[Expenses] Failed to load expenses:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
       toast.error("Failed to load expenses")
     } else {
       setExpenses(data || [])
@@ -112,7 +142,7 @@ export default function ExpensesPage() {
 
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE)
 
-  const totalAmount = expenses.reduce((sum, e) => sum + e.amount, 0)
+  const totalAmount = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
 
   function openAddDialog() {
     setEditingExpense(null)
@@ -133,7 +163,7 @@ export default function ExpensesPage() {
     setForm({
       category: expense.category,
       description: expense.description,
-      amount: expense.amount,
+      amount: Number(expense.amount) || 0,
       expense_date: expense.expense_date,
       receipt_url: expense.receipt_url || "",
       notes: expense.notes || "",
@@ -143,7 +173,7 @@ export default function ExpensesPage() {
   }
 
   async function handleSave() {
-    if (!company || !branch) return
+    if (!company || !branch || saving) return
 
     const result = expenseSchema.safeParse(form)
     if (!result.success) {
@@ -155,33 +185,67 @@ export default function ExpensesPage() {
       return
     }
 
+    setFormErrors({})
     setSaving(true)
+
     const payload = {
       ...result.data,
       company_id: company.id,
       branch_id: branch.id,
+      ...(user?.id ? { user_id: user.id } : {}),
     }
 
+    const { notes: _omitNotes, ...fallbackPayload } = payload
+    void _omitNotes
+
     if (editingExpense) {
-      const { error } = await supabase
+      const nowIso = new Date().toISOString()
+      let { error } = await supabase
         .from("expenses")
-        .update({ ...payload, updated_at: new Date().toISOString() })
+        .update({ ...payload, updated_at: nowIso })
         .eq("id", editingExpense.id)
 
+      if (isMissingColumnError(error)) {
+        const retry = await supabase
+          .from("expenses")
+          .update({ ...fallbackPayload, updated_at: nowIso })
+          .eq("id", editingExpense.id)
+        error = retry.error
+      }
+
       if (error) {
-        toast.error("Failed to update expense")
+        console.error("[Expenses] Failed to update expense:", {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        })
+        toast.error(
+          error.message ? `Failed to update expense: ${error.message}` : "Failed to update expense"
+        )
       } else {
         toast.success("Expense updated")
         setDialogOpen(false)
         fetchExpenses()
       }
     } else {
-      const { error } = await supabase.from("expenses").insert({
-        ...payload,
-      })
+      let { error } = await supabase.from("expenses").insert(payload)
+
+      if (isMissingColumnError(error)) {
+        const retry = await supabase.from("expenses").insert(fallbackPayload)
+        error = retry.error
+      }
 
       if (error) {
-        toast.error("Failed to create expense")
+        console.error("[Expenses] Failed to create expense:", {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        })
+        toast.error(
+          error.message ? `Failed to create expense: ${error.message}` : "Failed to create expense"
+        )
       } else {
         toast.success("Expense recorded")
         setDialogOpen(false)
@@ -200,7 +264,15 @@ export default function ExpensesPage() {
       .eq("id", expense.id)
 
     if (error) {
-      toast.error("Failed to delete expense")
+      console.error("[Expenses] Failed to delete expense:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
+      toast.error(
+        error.message ? `Failed to delete expense: ${error.message}` : "Failed to delete expense"
+      )
     } else {
       toast.success("Expense deleted")
       fetchExpenses()
@@ -364,7 +436,7 @@ export default function ExpensesPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right text-sm font-semibold">
-                        {formatCurrency(expense.amount)}
+                        {formatCurrency(Number(expense.amount) || 0)}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -512,7 +584,7 @@ export default function ExpensesPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={saving}>

@@ -41,9 +41,13 @@ import {
   Package,
 } from "lucide-react"
 
+type PurchaseItemWithLegacy = PurchaseItem & {
+  received_qty?: number
+}
+
 interface PurchaseWithDetails extends Purchase {
   suppliers: Pick<Supplier, "name" | "contact_person"> | null
-  purchase_items: PurchaseItem[]
+  purchase_items: PurchaseItemWithLegacy[]
 }
 
 interface PurchaseItemForm {
@@ -59,6 +63,15 @@ interface PurchaseForm {
   payment_method: string
   notes: string
   items: PurchaseItemForm[]
+}
+
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  return (
+    error.code === "PGRST204" ||
+    error.code === "42703" ||
+    Boolean(error.message && /schema cache|column .* does not exist/i.test(error.message))
+  )
 }
 
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
@@ -155,7 +168,7 @@ export default function PurchasesPage() {
       setTotalCount(count || 0)
     } catch (error) {
       toast.error("Failed to load purchases")
-      console.error(error)
+      console.error("[Purchases] Failed to load purchases:", error)
     } finally {
       setLoading(false)
     }
@@ -187,7 +200,7 @@ export default function PurchasesPage() {
       if (suppliersRes.data) setSuppliers(suppliersRes.data)
       if (productsRes.data) setProducts(productsRes.data)
     } catch (error) {
-      console.error("Failed to load form data:", error)
+      console.error("[Purchases] Failed to load form data:", error)
     }
   }, [company])
 
@@ -204,6 +217,7 @@ export default function PurchasesPage() {
   const openCreateForm = () => {
     setEditingPurchase(null)
     setForm(EMPTY_FORM)
+    fetchFormData()
     setFormOpen(true)
   }
 
@@ -286,6 +300,45 @@ export default function PurchasesPage() {
     return { subtotal, taxAmount, totalAmount: subtotal + taxAmount }
   }
 
+  const insertPurchaseItemsWithFallback = async (
+    supabase: ReturnType<typeof createClient>,
+    purchaseId: string,
+    companyId: string
+  ) => {
+    const fullItems = form.items.map((item) => ({
+      company_id: companyId,
+      purchase_id: purchaseId,
+      product_id: item.product_id,
+      product_name: item.product_name,
+      quantity: item.quantity,
+      received_qty: 0,
+      received_quantity: 0,
+      unit_cost: item.unit_cost,
+      tax_rate: item.tax_rate,
+      total: item.quantity * item.unit_cost * (1 + item.tax_rate / 100),
+    }))
+
+    let { error } = await supabase.from("purchase_items").insert(fullItems)
+
+    if (isMissingColumnError(error)) {
+      const fallbackItems = form.items.map((item) => ({
+        company_id: companyId,
+        purchase_id: purchaseId,
+        product_id: item.product_id,
+        product_name: item.product_name,
+        quantity: item.quantity,
+        received_qty: 0,
+        unit_cost: item.unit_cost,
+        tax_rate: item.tax_rate,
+        total: item.quantity * item.unit_cost * (1 + item.tax_rate / 100),
+      }))
+      const retry = await supabase.from("purchase_items").insert(fallbackItems)
+      error = retry.error
+    }
+
+    return error
+  }
+
   const handleSubmit = async () => {
     if (!company?.id || !branch?.id || !user?.id) return
 
@@ -319,7 +372,7 @@ export default function PurchasesPage() {
         tax_amount: taxAmount,
         total_amount: totalAmount,
         amount_paid: 0,
-        notes: form.notes || null,
+        notes: form.notes.trim() || null,
       }
 
       if (editingPurchase) {
@@ -337,18 +390,11 @@ export default function PurchasesPage() {
 
         if (updateError) throw updateError
 
-        const purchaseItems = form.items.map((item) => ({
-          purchase_id: editingPurchase.id,
-          product_id: item.product_id,
-          product_name: item.product_name,
-          quantity: item.quantity,
-          received_quantity: 0,
-          unit_cost: item.unit_cost,
-          tax_rate: item.tax_rate,
-          total: item.quantity * item.unit_cost * (1 + item.tax_rate / 100),
-        }))
-
-        const { error: itemsError } = await supabase.from("purchase_items").insert(purchaseItems)
+        const itemsError = await insertPurchaseItemsWithFallback(
+          supabase,
+          editingPurchase.id,
+          company.id
+        )
         if (itemsError) throw itemsError
 
         toast.success("Purchase order updated")
@@ -361,18 +407,11 @@ export default function PurchasesPage() {
 
         if (insertError) throw insertError
 
-        const purchaseItems = form.items.map((item) => ({
-          purchase_id: newPurchase.id,
-          product_id: item.product_id,
-          product_name: item.product_name,
-          quantity: item.quantity,
-          received_quantity: 0,
-          unit_cost: item.unit_cost,
-          tax_rate: item.tax_rate,
-          total: item.quantity * item.unit_cost * (1 + item.tax_rate / 100),
-        }))
-
-        const { error: itemsError } = await supabase.from("purchase_items").insert(purchaseItems)
+        const itemsError = await insertPurchaseItemsWithFallback(
+          supabase,
+          newPurchase.id,
+          company.id
+        )
         if (itemsError) throw itemsError
 
         toast.success("Purchase order created")
@@ -381,8 +420,12 @@ export default function PurchasesPage() {
       setFormOpen(false)
       fetchPurchases()
     } catch (error) {
-      toast.error("Failed to save purchase order")
-      console.error(error)
+      console.error("[Purchases] Failed to save purchase order:", error)
+      const msg =
+        error && typeof error === "object" && "message" in error && typeof error.message === "string"
+          ? `Failed to save purchase order: ${error.message}`
+          : "Failed to save purchase order"
+      toast.error(msg)
     } finally {
       setSubmitting(false)
     }
@@ -410,7 +453,7 @@ export default function PurchasesPage() {
       fetchPurchases()
     } catch (error) {
       toast.error("Failed to update status")
-      console.error(error)
+      console.error("[Purchases] Failed to update status:", error)
     } finally {
       setStatusUpdating(null)
     }
@@ -797,7 +840,7 @@ export default function PurchasesPage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setFormOpen(false)}>
+            <Button variant="outline" onClick={() => setFormOpen(false)} disabled={submitting}>
               Cancel
             </Button>
             <Button onClick={handleSubmit} disabled={submitting}>
@@ -866,7 +909,7 @@ export default function PurchasesPage() {
                           <td className="px-3 py-2 font-medium">{item.product_name}</td>
                           <td className="px-3 py-2 text-right text-muted-foreground">{item.quantity}</td>
                           <td className="px-3 py-2 text-right text-muted-foreground">
-                            {item.received_quantity}
+                            {item.received_quantity ?? item.received_qty ?? 0}
                           </td>
                           <td className="px-3 py-2 text-right text-muted-foreground">
                             {formatCurrency(item.unit_cost)}

@@ -31,7 +31,6 @@ import { ITEMS_PER_PAGE, STOCK_MOVEMENT_TYPES } from "@/lib/constants"
 import type { Product, StockMovement } from "@/types"
 import {
   Search,
-  Plus,
   Package,
   AlertTriangle,
   ArrowDown,
@@ -51,6 +50,28 @@ interface ProductWithStock extends Product {
 interface MovementWithProduct extends StockMovement {
   product_name: string
   product_sku: string
+}
+
+function computeStockFromMovements(
+  movements: Array<{ quantity: number; type: string }> | undefined,
+  fallbackStockQuantity?: number
+): number {
+  if (!movements || movements.length === 0) {
+    return Number(fallbackStockQuantity) || 0
+  }
+  return movements.reduce((sum, m) => {
+    const qty = Number(m.quantity) || 0
+    if (m.type === "in" || m.type === "purchase" || m.type === "return") {
+      return sum + Math.abs(qty)
+    }
+    if (m.type === "out" || m.type === "sale" || m.type === "damage" || m.type === "transfer") {
+      return sum - Math.abs(qty)
+    }
+    if (m.type === "adjustment") {
+      return sum + qty
+    }
+    return sum
+  }, 0)
 }
 
 export default function InventoryPage() {
@@ -83,7 +104,7 @@ export default function InventoryPage() {
 
     let query = supabase
       .from("products")
-      .select("*, stock_movements!inner(quantity, type)", { count: "exact" })
+      .select("*, stock_movements(quantity, type)", { count: "exact" })
       .eq("company_id", company.id)
       .is("deleted_at", null)
       .eq("track_stock", true)
@@ -98,28 +119,33 @@ export default function InventoryPage() {
       .range(from, from + ITEMS_PER_PAGE - 1)
 
     if (error) {
+      console.error("[Inventory] Failed to load inventory:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
       toast.error("Failed to load inventory")
       setLoading(false)
       return
     }
 
     const productsWithStock: ProductWithStock[] = (data || []).map((p: any) => {
-      const movements = p.stock_movements || []
-      const current_stock = movements.reduce((sum: number, m: any) => {
-        if (m.type === "in") return sum + m.quantity
-        if (m.type === "out") return sum - m.quantity
-        if (m.type === "adjustment") return sum + m.quantity
-        return sum
-      }, 0)
+      const current_stock = computeStockFromMovements(
+        p.stock_movements,
+        p.stock_quantity
+      )
+      const min_stock = Number(p.min_stock ?? p.min_stock_level ?? p.reorder_level) || 0
       const { stock_movements, ...product } = p
-      return { ...product, current_stock }
+      void stock_movements
+      return { ...product, min_stock, current_stock }
     })
 
     let filtered = productsWithStock
     if (stockFilter === "low") {
       filtered = productsWithStock.filter((p) => p.current_stock <= p.min_stock && p.current_stock > 0)
     } else if (stockFilter === "out") {
-      filtered = productsWithStock.filter((p) => p.current_stock === 0)
+      filtered = productsWithStock.filter((p) => p.current_stock <= 0)
     } else if (stockFilter === "ok") {
       filtered = productsWithStock.filter((p) => p.current_stock > p.min_stock)
     }
@@ -132,7 +158,7 @@ export default function InventoryPage() {
   const fetchMovements = useCallback(async () => {
     if (!company) return
 
-    let query = supabase
+    const query = supabase
       .from("stock_movements")
       .select("*, products!inner(name, sku)", { count: "exact" })
       .eq("company_id", company.id)
@@ -171,8 +197,8 @@ export default function InventoryPage() {
   const stats = {
     totalProducts: products.length,
     lowStock: products.filter((p) => p.current_stock <= p.min_stock && p.current_stock > 0).length,
-    outOfStock: products.filter((p) => p.current_stock === 0).length,
-    totalValue: products.reduce((sum, p) => sum + p.current_stock * p.cost_price, 0),
+    outOfStock: products.filter((p) => p.current_stock <= 0).length,
+    totalValue: products.reduce((sum, p) => sum + Math.max(0, p.current_stock) * p.cost_price, 0),
   }
 
   function openAdjustDialog(product: ProductWithStock) {
@@ -206,11 +232,17 @@ export default function InventoryPage() {
       product_id: selectedProduct.id,
       type: adjustForm.type,
       quantity,
-      notes: adjustForm.notes || null,
+      notes: adjustForm.notes.trim() || null,
       performed_by: user?.id,
     })
 
     if (error) {
+      console.error("[Inventory] Failed to record stock movement:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
       toast.error("Failed to record stock movement")
     } else {
       toast.success("Stock updated successfully")
@@ -222,7 +254,7 @@ export default function InventoryPage() {
   }
 
   function getStockStatus(p: ProductWithStock) {
-    if (p.current_stock === 0) return "Out of Stock"
+    if (p.current_stock <= 0) return "Out of Stock"
     if (p.current_stock <= p.min_stock) return "Low Stock"
     return "In Stock"
   }
@@ -380,11 +412,10 @@ export default function InventoryPage() {
                       </tr>
                     ) : (
                       products.map((product) => {
-                        const status = getStockStatus(product)
                         const isLow =
                           product.current_stock <= product.min_stock &&
                           product.current_stock > 0
-                        const isOut = product.current_stock === 0
+                        const isOut = product.current_stock <= 0
 
                         return (
                           <tr
@@ -681,7 +712,7 @@ export default function InventoryPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAdjustDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setAdjustDialogOpen(false)} disabled={saving}>
               Cancel
             </Button>
             <Button onClick={handleAdjustStock} disabled={saving}>

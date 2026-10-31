@@ -10,7 +10,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { CURRENCY, TAX_RATE } from "@/lib/constants"
-import type { Company } from "@/types"
 import {
   Building2,
   Save,
@@ -60,11 +59,21 @@ const CURRENCIES = [
   { value: "TZS", label: "TZS — Tanzanian Shilling" },
 ]
 
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  return (
+    error.code === "PGRST204" ||
+    error.code === "42703" ||
+    Boolean(error.message && /schema cache|column .* does not exist/i.test(error.message))
+  )
+}
+
 export default function SettingsPage() {
   const { company } = useAuth()
   const supabase = createClient()
 
   const [formData, setFormData] = useState<CompanyFormData>(initialFormData)
+  const [companySettingsJson, setCompanySettingsJson] = useState<Record<string, unknown>>({})
   const [errors, setErrors] = useState<Partial<Record<keyof CompanyFormData, string>>>({})
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -80,20 +89,35 @@ export default function SettingsPage() {
       .single()
 
     if (error) {
+      console.error("[Settings] Failed to load company settings:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
       toast.error("Failed to load settings")
     } else if (data) {
+      const raw = data as Record<string, unknown>
+      const settingsObj =
+        raw.settings && typeof raw.settings === "object"
+          ? (raw.settings as Record<string, unknown>)
+          : {}
+      setCompanySettingsJson(settingsObj)
+
       setFormData({
-        name: data.name || "",
-        registration_number: data.registration_number || "",
-        pin_number: data.pin_number || "",
-        phone: data.phone || "",
-        email: data.email || "",
-        address: data.address || "",
-        city: data.city || "",
-        currency: data.currency || CURRENCY,
-        tax_rate: String(data.tax_rate ?? TAX_RATE),
-        receipt_header: (data as any).receipt_header || "",
-        receipt_footer: (data as any).receipt_footer || "",
+        name: String(raw.name || ""),
+        registration_number: String(
+          raw.registration_number || settingsObj.registration_number || ""
+        ),
+        pin_number: String(raw.pin_number || raw.tax_number || ""),
+        phone: String(raw.phone || ""),
+        email: String(raw.email || ""),
+        address: String(raw.address || ""),
+        city: String(raw.city || ""),
+        currency: String(raw.currency || CURRENCY),
+        tax_rate: String(raw.tax_rate ?? settingsObj.tax_rate ?? TAX_RATE),
+        receipt_header: String(raw.receipt_header ?? settingsObj.receipt_header ?? ""),
+        receipt_footer: String(raw.receipt_footer ?? settingsObj.receipt_footer ?? ""),
       })
     }
 
@@ -123,30 +147,78 @@ export default function SettingsPage() {
   }
 
   const handleSave = async () => {
-    if (!validateForm() || !company) return
+    if (!validateForm() || !company || saving) return
     setSaving(true)
 
     try {
-      const { error } = await supabase
+      const nowIso = new Date().toISOString()
+      const parsedTaxRate = parseFloat(formData.tax_rate)
+      const mergedSettings = {
+        ...companySettingsJson,
+        registration_number: formData.registration_number.trim() || null,
+        tax_rate: parsedTaxRate,
+        receipt_header: formData.receipt_header.trim(),
+        receipt_footer: formData.receipt_footer.trim(),
+      }
+
+      const fullPayload = {
+        name: formData.name.trim(),
+        registration_number: formData.registration_number.trim() || null,
+        pin_number: formData.pin_number.trim() || null,
+        tax_number: formData.pin_number.trim() || null,
+        phone: formData.phone.trim() || null,
+        email: formData.email.trim() || null,
+        address: formData.address.trim() || null,
+        city: formData.city.trim() || null,
+        currency: formData.currency,
+        tax_rate: parsedTaxRate,
+        receipt_header: formData.receipt_header.trim() || null,
+        receipt_footer: formData.receipt_footer.trim() || null,
+        settings: mergedSettings,
+        updated_at: nowIso,
+      }
+
+      let { error } = await supabase
         .from("companies")
-        .update({
-          name: formData.name.trim(),
-          registration_number: formData.registration_number.trim() || null,
-          pin_number: formData.pin_number.trim() || null,
-          phone: formData.phone.trim() || null,
-          email: formData.email.trim() || null,
-          address: formData.address.trim() || null,
-          city: formData.city.trim() || null,
-          currency: formData.currency,
-          tax_rate: parseFloat(formData.tax_rate),
-          updated_at: new Date().toISOString(),
-        })
+        .update(fullPayload)
         .eq("id", company.id)
 
-      if (error) throw error
+      if (isMissingColumnError(error)) {
+        const retry = await supabase
+          .from("companies")
+          .update({
+            name: formData.name.trim(),
+            tax_number: formData.pin_number.trim() || null,
+            phone: formData.phone.trim() || null,
+            email: formData.email.trim() || null,
+            address: formData.address.trim() || null,
+            city: formData.city.trim() || null,
+            currency: formData.currency,
+            settings: mergedSettings,
+            updated_at: nowIso,
+          })
+          .eq("id", company.id)
+        error = retry.error
+      }
+
+      if (error) {
+        console.error("[Settings] Failed to save company settings:", {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        })
+        throw error
+      }
+
+      setCompanySettingsJson(mergedSettings)
       toast.success("Settings saved successfully")
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save settings")
+      const msg =
+        error && typeof error === "object" && "message" in error && typeof error.message === "string"
+          ? error.message
+          : "Failed to save settings"
+      toast.error(msg)
     } finally {
       setSaving(false)
     }

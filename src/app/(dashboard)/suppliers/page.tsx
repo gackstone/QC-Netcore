@@ -34,6 +34,51 @@ import {
 } from "lucide-react"
 import toast from "react-hot-toast"
 
+type RawSupplierRow = Supplier & {
+  tax_number?: string | null
+}
+
+function normalizeSupplier(row: RawSupplierRow): Supplier {
+  const parsedTerms = Number(row.payment_terms)
+  return {
+    ...row,
+    pin_number: row.pin_number ?? row.tax_number ?? null,
+    current_balance: Number(row.current_balance) || 0,
+    payment_terms:
+      row.payment_terms !== null &&
+      row.payment_terms !== undefined &&
+      String(row.payment_terms).trim() !== "" &&
+      Number.isFinite(parsedTerms)
+        ? parsedTerms
+        : 30,
+  }
+}
+
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  return (
+    error.code === "PGRST204" ||
+    error.code === "42703" ||
+    Boolean(error.message && /schema cache|column .* does not exist/i.test(error.message))
+  )
+}
+
+function formatPostgrestError(
+  error: { code?: string; message?: string; details?: string | null; hint?: string | null },
+  actionLabel: string
+): string {
+  if (error.code === "23505") {
+    return "A supplier with this name already exists"
+  }
+  if (error.code === "23502") {
+    return `Missing required field while trying to ${actionLabel}`
+  }
+  if (error.code === "42501") {
+    return `You do not have permission to ${actionLabel}`
+  }
+  return error.message ? `Failed to ${actionLabel}: ${error.message}` : `Failed to ${actionLabel}`
+}
+
 export default function SuppliersPage() {
   const { company } = useAuth()
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -84,9 +129,15 @@ export default function SuppliersPage() {
       .range(from, from + ITEMS_PER_PAGE - 1)
 
     if (error) {
+      console.error("[Suppliers] Failed to load suppliers:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
       toast.error("Failed to load suppliers")
     } else {
-      setSuppliers(data || [])
+      setSuppliers(((data as RawSupplierRow[]) || []).map(normalizeSupplier))
       setTotal(count || 0)
     }
     setLoading(false)
@@ -121,6 +172,7 @@ export default function SuppliersPage() {
   }
 
   function openEditDialog(supplier: Supplier) {
+    const raw = supplier as RawSupplierRow
     setEditingSupplier(supplier)
     setForm({
       name: supplier.name,
@@ -129,8 +181,10 @@ export default function SuppliersPage() {
       phone: supplier.phone || "",
       address: supplier.address || "",
       city: supplier.city || "",
-      pin_number: supplier.pin_number || "",
-      payment_terms: supplier.payment_terms,
+      pin_number: supplier.pin_number || raw.tax_number || "",
+      payment_terms: Number.isFinite(Number(supplier.payment_terms))
+        ? Number(supplier.payment_terms)
+        : 30,
       notes: supplier.notes || "",
       is_active: supplier.is_active,
     })
@@ -139,7 +193,7 @@ export default function SuppliersPage() {
   }
 
   async function handleSave() {
-    if (!company) return
+    if (!company || saving) return
 
     const result = supplierSchema.safeParse(form)
     if (!result.success) {
@@ -151,40 +205,112 @@ export default function SuppliersPage() {
       return
     }
 
+    setFormErrors({})
     setSaving(true)
-    const payload = {
-      ...result.data,
-      company_id: company.id,
-    }
 
-    if (editingSupplier) {
-      const { error } = await supabase
+    try {
+      // Prevent duplicate supplier name within the same company
+      const { data: existingDupes } = await supabase
         .from("suppliers")
-        .update({ ...payload, updated_at: new Date().toISOString() })
-        .eq("id", editingSupplier.id)
+        .select("id, name")
+        .eq("company_id", company.id)
+        .is("deleted_at", null)
+        .ilike("name", result.data.name)
 
-      if (error) {
-        toast.error("Failed to update supplier")
-      } else {
-        toast.success("Supplier updated")
-        setDialogOpen(false)
-        fetchSuppliers()
-      }
-    } else {
-      const { error } = await supabase.from("suppliers").insert({
-        ...payload,
-        current_balance: 0,
-      })
+      const duplicateMatch = (existingDupes || []).find(
+        (s) =>
+          s.name.trim().toLowerCase() === result.data.name.trim().toLowerCase() &&
+          (!editingSupplier || s.id !== editingSupplier.id)
+      )
 
-      if (error) {
-        toast.error("Failed to create supplier")
-      } else {
-        toast.success("Supplier added")
-        setDialogOpen(false)
-        fetchSuppliers()
+      if (duplicateMatch) {
+        setFormErrors({ name: "A supplier with this name already exists" })
+        toast.error("A supplier with this name already exists")
+        setSaving(false)
+        return
       }
+
+      const fullPayload = {
+        ...result.data,
+        tax_number: result.data.pin_number,
+        company_id: company.id,
+      }
+
+      const baseFallbackPayload = {
+        company_id: company.id,
+        name: result.data.name,
+        contact_person: result.data.contact_person,
+        email: result.data.email,
+        phone: result.data.phone,
+        address: result.data.address,
+        city: result.data.city,
+        tax_number: result.data.pin_number,
+        payment_terms: String(result.data.payment_terms ?? 30),
+        notes: result.data.notes,
+        is_active: result.data.is_active,
+      }
+
+      if (editingSupplier) {
+        const nowIso = new Date().toISOString()
+        let { error } = await supabase
+          .from("suppliers")
+          .update({ ...fullPayload, updated_at: nowIso })
+          .eq("id", editingSupplier.id)
+
+        if (isMissingColumnError(error)) {
+          const retry = await supabase
+            .from("suppliers")
+            .update({ ...baseFallbackPayload, updated_at: nowIso })
+            .eq("id", editingSupplier.id)
+          error = retry.error
+        }
+
+        if (error) {
+          console.error("[Suppliers] Failed to update supplier:", {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          })
+          toast.error(formatPostgrestError(error, "update supplier"))
+        } else {
+          toast.success("Supplier updated")
+          setDialogOpen(false)
+          fetchSuppliers()
+        }
+      } else {
+        let { error } = await supabase.from("suppliers").insert({
+          ...fullPayload,
+          current_balance: 0,
+        })
+
+        if (isMissingColumnError(error)) {
+          const retry = await supabase.from("suppliers").insert(baseFallbackPayload)
+          error = retry.error
+        }
+
+        if (error) {
+          console.error("[Suppliers] Failed to create supplier:", {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          })
+          toast.error(formatPostgrestError(error, "create supplier"))
+        } else {
+          toast.success("Supplier added")
+          setDialogOpen(false)
+          fetchSuppliers()
+        }
+      }
+    } catch (err) {
+      console.error("[Suppliers] Unexpected error saving supplier:", err)
+      toast.error(
+        editingSupplier ? "Failed to update supplier" : "Failed to create supplier"
+      )
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
   }
 
   async function handleDelete(supplier: Supplier) {
@@ -196,7 +322,13 @@ export default function SuppliersPage() {
       .eq("id", supplier.id)
 
     if (error) {
-      toast.error("Failed to delete supplier")
+      console.error("[Suppliers] Failed to delete supplier:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
+      toast.error(formatPostgrestError(error, "delete supplier"))
     } else {
       toast.success("Supplier deleted")
       fetchSuppliers()
@@ -258,7 +390,7 @@ export default function SuppliersPage() {
                   <p className="text-sm text-muted-foreground">Total Owed</p>
                   <p className="text-xl font-semibold">
                     {formatCurrency(
-                      suppliers.reduce((sum, s) => sum + s.current_balance, 0)
+                      suppliers.reduce((sum, s) => sum + (Number(s.current_balance) || 0), 0)
                     )}
                   </p>
                 </div>
@@ -345,10 +477,10 @@ export default function SuppliersPage() {
                       </td>
                       <td className="px-4 py-3 text-sm">{supplier.phone || "—"}</td>
                       <td className="px-4 py-3 text-right text-sm font-medium">
-                        {formatCurrency(supplier.current_balance)}
+                        {formatCurrency(Number(supplier.current_balance) || 0)}
                       </td>
                       <td className="px-4 py-3 text-center text-sm">
-                        {supplier.payment_terms} days
+                        {supplier.payment_terms ?? 30} days
                       </td>
                       <td className="px-4 py-3 text-center">
                         <Badge
@@ -459,9 +591,16 @@ export default function SuppliersPage() {
                   min={0}
                   value={form.payment_terms}
                   onChange={(e) =>
-                    setForm({ ...form, payment_terms: Number(e.target.value) || 0 })
+                    setForm({
+                      ...form,
+                      payment_terms:
+                        e.target.value === "" ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0),
+                    })
                   }
                 />
+                {formErrors.payment_terms && (
+                  <p className="text-xs text-destructive">{formErrors.payment_terms}</p>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -484,6 +623,9 @@ export default function SuppliersPage() {
                   value={form.phone || ""}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 />
+                {formErrors.phone && (
+                  <p className="text-xs text-destructive">{formErrors.phone}</p>
+                )}
               </div>
             </div>
             <div className="space-y-1.5">
@@ -523,7 +665,7 @@ export default function SuppliersPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={saving}>

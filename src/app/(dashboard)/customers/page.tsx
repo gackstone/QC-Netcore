@@ -18,7 +18,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog"
-import { cn, formatCurrency, formatDate } from "@/lib/utils"
+import { cn, formatCurrency } from "@/lib/utils"
 import { customerSchema, type CustomerInput } from "@/lib/validations"
 import { ITEMS_PER_PAGE } from "@/lib/constants"
 import type { Customer } from "@/types"
@@ -33,6 +33,19 @@ import {
   ChevronRight,
 } from "lucide-react"
 import toast from "react-hot-toast"
+
+function formatCustomerError(
+  error: { code?: string; message?: string; details?: string | null; hint?: string | null },
+  actionLabel: string
+): string {
+  if (error.code === "23505") {
+    return "A customer with these details already exists"
+  }
+  if (error.code === "23502") {
+    return `Missing required field while trying to ${actionLabel}`
+  }
+  return error.message ? `Failed to ${actionLabel}: ${error.message}` : `Failed to ${actionLabel}`
+}
 
 export default function CustomersPage() {
   const { company } = useAuth()
@@ -52,6 +65,7 @@ export default function CustomersPage() {
     email: "",
     phone: "",
     address: "",
+    tax_number: "",
     credit_limit: 0,
     notes: "",
     is_active: true,
@@ -81,6 +95,12 @@ export default function CustomersPage() {
       .range(from, from + ITEMS_PER_PAGE - 1)
 
     if (error) {
+      console.error("[Customers] Failed to load customers:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
       toast.error("Failed to load customers")
     } else {
       setCustomers(data || [])
@@ -102,7 +122,7 @@ export default function CustomersPage() {
   const stats = {
     total: customers.length,
     active: customers.filter((c) => c.is_active).length,
-    withBalance: customers.filter((c) => c.current_balance > 0).length,
+    withBalance: customers.filter((c) => (Number(c.current_balance) || 0) > 0).length,
   }
 
   function openAddDialog() {
@@ -112,6 +132,7 @@ export default function CustomersPage() {
       email: "",
       phone: "",
       address: "",
+      tax_number: "",
       credit_limit: 0,
       notes: "",
       is_active: true,
@@ -128,7 +149,7 @@ export default function CustomersPage() {
       phone: customer.phone || "",
       address: customer.address || "",
       tax_number: customer.tax_number || "",
-      credit_limit: customer.credit_limit,
+      credit_limit: Number(customer.credit_limit) || 0,
       notes: customer.notes || "",
       is_active: customer.is_active,
     })
@@ -137,7 +158,7 @@ export default function CustomersPage() {
   }
 
   async function handleSave() {
-    if (!company) return
+    if (!company || saving) return
 
     const result = customerSchema.safeParse(form)
     if (!result.success) {
@@ -149,6 +170,7 @@ export default function CustomersPage() {
       return
     }
 
+    setFormErrors({})
     setSaving(true)
     const payload = {
       ...result.data,
@@ -162,7 +184,13 @@ export default function CustomersPage() {
         .eq("id", editingCustomer.id)
 
       if (error) {
-        toast.error("Failed to update customer")
+        console.error("[Customers] Failed to update customer:", {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        })
+        toast.error(formatCustomerError(error, "update customer"))
       } else {
         toast.success("Customer updated")
         setDialogOpen(false)
@@ -175,7 +203,13 @@ export default function CustomersPage() {
       })
 
       if (error) {
-        toast.error("Failed to create customer")
+        console.error("[Customers] Failed to create customer:", {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        })
+        toast.error(formatCustomerError(error, "create customer"))
       } else {
         toast.success("Customer added")
         setDialogOpen(false)
@@ -194,7 +228,13 @@ export default function CustomersPage() {
       .eq("id", customer.id)
 
     if (error) {
-      toast.error("Failed to delete customer")
+      console.error("[Customers] Failed to delete customer:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
+      toast.error(formatCustomerError(error, "delete customer"))
     } else {
       toast.success("Customer deleted")
       fetchCustomers()
@@ -336,7 +376,7 @@ export default function CustomersPage() {
                       </td>
                       <td className="px-4 py-3 text-sm">{customer.phone || "—"}</td>
                       <td className="px-4 py-3 text-right text-sm font-medium">
-                        {formatCurrency(customer.current_balance)}
+                        {formatCurrency(Number(customer.current_balance) || 0)}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <Badge
@@ -452,6 +492,9 @@ export default function CustomersPage() {
                   value={form.phone || ""}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 />
+                {formErrors.phone && (
+                  <p className="text-xs text-destructive">{formErrors.phone}</p>
+                )}
               </div>
             </div>
             <div className="space-y-1.5">
@@ -487,7 +530,7 @@ export default function CustomersPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={saving}>

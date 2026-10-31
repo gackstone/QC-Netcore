@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -16,13 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
@@ -32,7 +25,6 @@ import {
   Pencil,
   Building2,
   Search,
-  MoreHorizontal,
   MapPin,
   Phone,
   Loader2,
@@ -53,6 +45,27 @@ const initialFormData: BranchFormData = {
   phone: "",
   address: "",
   city: "",
+}
+
+type RawBranchRow = Branch & {
+  is_main?: boolean | null
+}
+
+function normalizeBranch(row: RawBranchRow): Branch {
+  return {
+    ...row,
+    code: row.code || "",
+    is_default: Boolean(row.is_default ?? row.is_main),
+  }
+}
+
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  return (
+    error.code === "PGRST204" ||
+    error.code === "42703" ||
+    Boolean(error.message && /schema cache|column .* does not exist/i.test(error.message))
+  )
 }
 
 export default function BranchesPage() {
@@ -79,9 +92,15 @@ export default function BranchesPage() {
       .order("created_at", { ascending: true })
 
     if (error) {
+      console.error("[Branches] Failed to load branches:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
       toast.error("Failed to load branches")
     } else {
-      setBranches(data || [])
+      setBranches(((data as RawBranchRow[]) || []).map(normalizeBranch))
     }
     setLoading(false)
   }, [company, supabase])
@@ -93,7 +112,7 @@ export default function BranchesPage() {
   const filteredBranches = branches.filter(
     (b) =>
       b.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (b.code || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (b.city && b.city.toLowerCase().includes(searchQuery.toLowerCase()))
   )
 
@@ -104,7 +123,9 @@ export default function BranchesPage() {
     if (!formData.code.trim()) newErrors.code = "Branch code is required"
     if (
       editingBranch === null &&
-      branches.some((b) => b.code.toLowerCase() === formData.code.trim().toLowerCase())
+      branches.some(
+        (b) => (b.code || "").toLowerCase() === formData.code.trim().toLowerCase()
+      )
     ) {
       newErrors.code = "Branch code already exists"
     }
@@ -124,7 +145,7 @@ export default function BranchesPage() {
     setEditingBranch(branch)
     setFormData({
       name: branch.name,
-      code: branch.code,
+      code: branch.code || "",
       phone: branch.phone || "",
       address: branch.address || "",
       city: branch.city || "",
@@ -134,12 +155,13 @@ export default function BranchesPage() {
   }
 
   const handleSave = async () => {
-    if (!validateForm() || !company) return
+    if (!validateForm() || !company || saving) return
     setSaving(true)
 
     try {
+      const nowIso = new Date().toISOString()
       if (editingBranch) {
-        const { error } = await supabase
+        let { error } = await supabase
           .from("branches")
           .update({
             name: formData.name.trim(),
@@ -147,14 +169,37 @@ export default function BranchesPage() {
             phone: formData.phone.trim() || null,
             address: formData.address.trim() || null,
             city: formData.city.trim() || null,
-            updated_at: new Date().toISOString(),
+            updated_at: nowIso,
           })
           .eq("id", editingBranch.id)
 
-        if (error) throw error
+        if (isMissingColumnError(error)) {
+          const retry = await supabase
+            .from("branches")
+            .update({
+              name: formData.name.trim(),
+              phone: formData.phone.trim() || null,
+              address: formData.address.trim() || null,
+              city: formData.city.trim() || null,
+              updated_at: nowIso,
+            })
+            .eq("id", editingBranch.id)
+          error = retry.error
+        }
+
+        if (error) {
+          console.error("[Branches] Failed to update branch:", {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          })
+          throw error
+        }
         toast.success("Branch updated successfully")
       } else {
-        const { error } = await supabase.from("branches").insert({
+        const isFirstBranch = branches.length === 0
+        let { error } = await supabase.from("branches").insert({
           company_id: company.id,
           name: formData.name.trim(),
           code: formData.code.trim().toUpperCase(),
@@ -162,17 +207,43 @@ export default function BranchesPage() {
           address: formData.address.trim() || null,
           city: formData.city.trim() || null,
           is_active: true,
-          is_default: branches.length === 0,
+          is_default: isFirstBranch,
+          is_main: isFirstBranch,
         })
 
-        if (error) throw error
+        if (isMissingColumnError(error)) {
+          const retry = await supabase.from("branches").insert({
+            company_id: company.id,
+            name: formData.name.trim(),
+            phone: formData.phone.trim() || null,
+            address: formData.address.trim() || null,
+            city: formData.city.trim() || null,
+            is_active: true,
+            is_main: isFirstBranch,
+          })
+          error = retry.error
+        }
+
+        if (error) {
+          console.error("[Branches] Failed to create branch:", {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          })
+          throw error
+        }
         toast.success("Branch created successfully")
       }
 
       setDialogOpen(false)
       fetchBranches()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save branch")
+      const msg =
+        error && typeof error === "object" && "message" in error && typeof error.message === "string"
+          ? error.message
+          : "Failed to save branch"
+      toast.error(msg)
     } finally {
       setSaving(false)
     }
@@ -190,6 +261,12 @@ export default function BranchesPage() {
       .eq("id", branch.id)
 
     if (error) {
+      console.error("[Branches] Failed to toggle branch status:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      })
       toast.error("Failed to update branch status")
     } else {
       toast.success(`Branch ${branch.is_active ? "deactivated" : "activated"}`)
@@ -292,7 +369,7 @@ export default function BranchesPage() {
                       </td>
                       <td className="py-3.5">
                         <code className="text-xs bg-muted px-1.5 py-0.5 rounded">
-                          {branch.code}
+                          {branch.code || "MAIN"}
                         </code>
                       </td>
                       <td className="py-3.5">
@@ -419,7 +496,7 @@ export default function BranchesPage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={saving}>

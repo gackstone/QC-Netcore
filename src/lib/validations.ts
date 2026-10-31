@@ -128,46 +128,102 @@ export const productSchema = z.object({
   image_height: z.number().optional().nullable(),
 })
 
+const optionalTrimmedString = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((val) => {
+    if (val === undefined || val === null) return null
+    const trimmed = val.trim()
+    return trimmed.length > 0 ? trimmed : null
+  })
+
+const optionalEmail = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((val) => {
+    if (val === undefined || val === null) return null
+    const trimmed = val.trim()
+    return trimmed.length > 0 ? trimmed : null
+  })
+  .refine(
+    (val) => val === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+    "Invalid email address"
+  )
+
+const KENYAN_PHONE_REGEX = /^(?:\+?254|0)[17]\d{8}$/
+
+const optionalKenyanPhone = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((val) => {
+    if (val === undefined || val === null) return null
+    const normalized = val.replace(/[\s\-()]/g, "").trim()
+    return normalized.length > 0 ? normalized : null
+  })
+  .refine(
+    (val) => val === null || KENYAN_PHONE_REGEX.test(val),
+    "Invalid Kenyan phone number (use 07XXXXXXXX, 01XXXXXXXX, or 2547XXXXXXXX)"
+  )
+
 export const customerSchema = z.object({
-  full_name: z.string().min(1, "Full name is required"),
-  email: z.string().email().optional().nullable(),
-  phone: z.string().optional().nullable(),
-  address: z.string().optional().nullable(),
-  tax_number: z.string().optional().nullable(),
-  credit_limit: z.number().min(0),
-  notes: z.string().optional().nullable(),
-  is_active: z.boolean(),
+  full_name: z.string().trim().min(1, "Full name is required"),
+  email: optionalEmail,
+  phone: optionalKenyanPhone,
+  address: optionalTrimmedString,
+  tax_number: optionalTrimmedString,
+  credit_limit: z.coerce.number().min(0).default(0),
+  notes: optionalTrimmedString,
+  is_active: z.boolean().default(true),
 })
 
 export const supplierSchema = z.object({
-  name: z.string().min(1, "Supplier name is required"),
-  contact_person: z.string().optional().nullable(),
-  email: z.string().email().optional().nullable(),
-  phone: z.string().optional().nullable(),
-  address: z.string().optional().nullable(),
-  city: z.string().optional().nullable(),
-  pin_number: z.string().optional().nullable(),
-  payment_terms: z.number().min(0),
-  notes: z.string().optional().nullable(),
-  is_active: z.boolean(),
+  name: z.string().trim().min(1, "Supplier name is required"),
+  contact_person: optionalTrimmedString,
+  email: optionalEmail,
+  phone: optionalKenyanPhone,
+  address: optionalTrimmedString,
+  city: optionalTrimmedString,
+  pin_number: optionalTrimmedString,
+  payment_terms: z.coerce
+    .number()
+    .int("Payment terms must be a whole number of days")
+    .min(0, "Payment terms cannot be negative")
+    .default(30),
+  notes: optionalTrimmedString,
+  is_active: z.boolean().default(true),
 })
 
 export const expenseSchema = z.object({
-  category: z.string().min(1, "Category is required"),
-  description: z.string().min(1, "Description is required"),
-  amount: z.number().positive("Amount must be positive"),
+  category: z.string().trim().min(1, "Category is required"),
+  description: z.string().trim().min(1, "Description is required"),
+  amount: z.coerce.number().positive("Amount must be positive"),
   expense_date: z.string().min(1, "Date is required"),
-  receipt_url: z.string().url().optional().nullable(),
-  notes: z.string().optional().nullable(),
+  receipt_url: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => {
+      if (v === undefined || v === null) return null
+      const trimmed = v.trim()
+      return trimmed.length > 0 ? trimmed : null
+    })
+    .refine(
+      (v) => v === null || /^https?:\/\/.+/i.test(v),
+      "Invalid URL"
+    ),
+  notes: optionalTrimmedString,
 })
 
 export const branchSchema = z.object({
-  name: z.string().min(1, "Branch name is required"),
-  code: z.string().min(1, "Branch code is required"),
-  phone: z.string().optional().nullable(),
-  address: z.string().optional().nullable(),
-  city: z.string().optional().nullable(),
-  is_active: z.boolean(),
+  name: z.string().trim().min(1, "Branch name is required"),
+  code: z.string().trim().min(1, "Branch code is required"),
+  phone: optionalKenyanPhone,
+  address: optionalTrimmedString,
+  city: optionalTrimmedString,
+  is_active: z.boolean().default(true),
 })
 
 export const categorySchema = z.object({
