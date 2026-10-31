@@ -15,7 +15,11 @@ import {
 } from "@/components/ui/tooltip"
 import { useAuth } from "@/hooks/use-auth"
 import { useMediaQuery } from "@/hooks/use-media-query"
-import { useSidebarStore, getSavedSidebarMode } from "@/stores/sidebar-store"
+import {
+  useSidebarStore,
+  getSavedSidebarMode,
+  getSavedTabletExpanded,
+} from "@/stores/sidebar-store"
 import type { SidebarMode } from "@/types/sidebar"
 import {
   LayoutDashboard,
@@ -33,12 +37,12 @@ import {
   Shield,
   Settings,
   LogOut,
+  ChevronLeft,
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
   MousePointer,
   Check,
-  X,
 } from "lucide-react"
 
 const iconMap: Record<string, React.ElementType> = {
@@ -81,18 +85,25 @@ const ADMIN_ITEMS = [
 
 export function Sidebar() {
   const pathname = usePathname()
-  const { user, company, signOut } = useAuth()
-  const isMobile = useMediaQuery("(max-width: 1023px)")
+  const { user, signOut } = useAuth()
+  const asideRef = React.useRef<HTMLElement>(null)
+
+  // Breakpoints: Mobile < 640px, Tablet 640-1023px, Desktop >= 1024px
+  const isTablet = useMediaQuery("(min-width: 640px) and (max-width: 1023px)")
+  const isMobileView = useMediaQuery("(max-width: 639px)")
 
   const {
     mode,
     isHovered,
     isMobileOpen,
     isMenuOpen,
+    isTabletExpanded,
     setMode,
     setHovered,
     setMobileOpen,
     setMenuOpen,
+    setTabletExpanded,
+    toggleTabletExpanded,
   } = useSidebarStore()
 
   const [modeMenuOpen, setModeMenuOpen] = React.useState(false)
@@ -101,11 +112,15 @@ export function Sidebar() {
   const leaveTimerRef = React.useRef<NodeJS.Timeout | null>(null)
   const modeMenuRef = React.useRef<HTMLDivElement>(null)
 
-  // Hydrate saved sidebar mode after mount to prevent SSR/client hydration mismatch (React #418)
+  // Hydrate saved desktop sidebar mode after mount to prevent SSR/client hydration mismatch (React #418)
   React.useEffect(() => {
     const savedMode = getSavedSidebarMode()
     if (savedMode !== mode) {
       setMode(savedMode)
+    }
+    const savedTablet = getSavedTabletExpanded()
+    if (savedTablet !== isTabletExpanded) {
+      setTabletExpanded(savedTablet)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -128,11 +143,11 @@ export function Sidebar() {
     }
   }, [modeMenuOpen])
 
-  // Close mobile drawer on Escape key or route change
+  // Close mobile drawer on Escape key
   React.useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        if (isMobile && isMobileOpen) {
+        if (isMobileView && isMobileOpen) {
           setMobileOpen(false)
         }
         if (modeMenuOpen) {
@@ -142,29 +157,74 @@ export function Sidebar() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isMobile, isMobileOpen, modeMenuOpen, setMobileOpen])
+  }, [isMobileView, isMobileOpen, modeMenuOpen, setMobileOpen])
 
   // Lock body scroll on mobile when drawer is open
   React.useEffect(() => {
-    if (isMobile && isMobileOpen) {
+    if (isMobileView && isMobileOpen) {
       const original = document.body.style.overflow
       document.body.style.overflow = "hidden"
       return () => {
         document.body.style.overflow = original
       }
     }
-  }, [isMobile, isMobileOpen])
+  }, [isMobileView, isMobileOpen])
 
   // Close mobile drawer on route change
   React.useEffect(() => {
-    if (isMobile) {
+    if (isMobileView) {
       setMobileOpen(false)
     }
-  }, [pathname, isMobile, setMobileOpen])
+  }, [pathname, isMobileView, setMobileOpen])
 
-  // Hover intent timers: 100ms enter delay, 150ms leave delay
+  // Focus trap for mobile drawer (< 640px)
+  React.useEffect(() => {
+    if (isMobileView && isMobileOpen) {
+      const aside = asideRef.current
+      if (!aside) return
+
+      // Move focus into the drawer
+      const focusableElements = aside.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      )
+      if (focusableElements.length > 0) {
+        focusableElements[0].focus()
+      }
+
+      const handleTabKey = (e: KeyboardEvent) => {
+        if (e.key !== "Tab") return
+        const focusables = aside.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        )
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            last.focus()
+            e.preventDefault()
+          }
+        } else {
+          if (document.activeElement === last) {
+            first.focus()
+            e.preventDefault()
+          }
+        }
+      }
+
+      window.addEventListener("keydown", handleTabKey)
+      return () => {
+        window.removeEventListener("keydown", handleTabKey)
+        // Return focus to hamburger trigger button
+        document.getElementById("header-menu-button")?.focus()
+      }
+    }
+  }, [isMobileView, isMobileOpen])
+
+  // Desktop hover intent timers: 100ms enter delay, 150ms leave delay
   const handlePointerEnter = React.useCallback(() => {
-    if (mode !== "hover" || isMobile) return
+    if (mode !== "hover" || isMobileView || isTablet) return
     if (leaveTimerRef.current) {
       clearTimeout(leaveTimerRef.current)
       leaveTimerRef.current = null
@@ -175,10 +235,10 @@ export function Sidebar() {
         hoverTimerRef.current = null
       }, 100)
     }
-  }, [mode, isMobile, setHovered])
+  }, [mode, isMobileView, isTablet, setHovered])
 
   const handlePointerLeave = React.useCallback(() => {
-    if (mode !== "hover" || isMobile) return
+    if (mode !== "hover" || isMobileView || isTablet) return
     if (hoverTimerRef.current) {
       clearTimeout(hoverTimerRef.current)
       hoverTimerRef.current = null
@@ -191,18 +251,18 @@ export function Sidebar() {
         leaveTimerRef.current = null
       }, 150)
     }
-  }, [mode, isMobile, isMenuOpen, setHovered])
+  }, [mode, isMobileView, isTablet, isMenuOpen, setHovered])
 
-  // Focus-within handlers for keyboard accessibility
+  // Desktop focus-within handlers for keyboard accessibility
   const handleFocus = () => {
-    if (mode === "hover" && !isMobile) {
+    if (mode === "hover" && !isMobileView && !isTablet) {
       setIsFocusWithin(true)
       setHovered(true)
     }
   }
 
   const handleBlur = (e: React.FocusEvent) => {
-    if (mode === "hover" && !isMobile) {
+    if (mode === "hover" && !isMobileView && !isTablet) {
       if (!e.currentTarget.contains(e.relatedTarget as Node)) {
         setIsFocusWithin(false)
         if (!isMenuOpen) {
@@ -212,14 +272,29 @@ export function Sidebar() {
     }
   }
 
-  // Calculate visual expanded state
-  const isExpanded = isMobile
-    ? isMobileOpen
-    : mode === "expanded"
+  // Calculate visual expanded state per viewport tier
+  const isDesktop = !isMobileView && !isTablet
+  const isDesktopExpanded =
+    mode === "expanded"
       ? true
       : mode === "collapsed"
         ? false
         : isHovered || isFocusWithin || isMenuOpen
+
+  const isExpanded = isMobileView
+    ? isMobileOpen
+    : isTablet
+      ? isTabletExpanded
+      : isDesktopExpanded
+
+  // Handle "<" collapse button action
+  const handleToggle = () => {
+    if (isMobileView) {
+      setMobileOpen(false)
+    } else if (isTablet) {
+      toggleTabletExpanded()
+    }
+  }
 
   // Role filtering
   const canAccess = React.useCallback(
@@ -254,6 +329,12 @@ export function Sidebar() {
     const Icon = iconMap[item.icon]
     const active = isRouteActive(item.href, item.exact)
 
+    const isLabelVisible = isMobileView
+      ? true // In open mobile drawer, always show full label next to icon
+      : isTablet
+        ? isTabletExpanded
+        : isDesktopExpanded
+
     const linkContent = (
       <Link
         href={item.href}
@@ -279,7 +360,7 @@ export function Sidebar() {
         <span
           className={cn(
             "overflow-hidden whitespace-nowrap text-xs tracking-tight transition-all duration-200 ease-out",
-            isExpanded
+            isLabelVisible
               ? "max-w-[160px] opacity-100 translate-x-0"
               : "max-w-0 opacity-0 -translate-x-1.5 pointer-events-none"
           )}
@@ -289,8 +370,11 @@ export function Sidebar() {
       </Link>
     )
 
-    // In rail/collapsed mode, wrap in Radix Tooltip
-    if (!isExpanded && !isMobile) {
+    // In rail/collapsed mode on tablet or desktop, wrap in Radix Tooltip
+    const shouldShowTooltip =
+      (isTablet && !isTabletExpanded) || (isDesktop && mode === "collapsed" && !isHovered)
+
+    if (shouldShowTooltip) {
       return (
         <Tooltip key={item.href} delayDuration={0}>
           <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
@@ -306,16 +390,16 @@ export function Sidebar() {
 
   return (
     <TooltipProvider delayDuration={0}>
-      {/* 1. Mobile Backdrop */}
+      {/* 1. Mobile Backdrop (< 640px only) */}
       {isMobileOpen && (
         <div
           role="presentation"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity duration-200 animate-in fade-in lg:hidden"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs transition-opacity duration-200 animate-in fade-in sm:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* 2. Outer Layout Placeholder Wrapper (Fixed width preserves page content layout on desktop, zero shift on mobile) */}
+      {/* 2. Desktop Layout Placeholder Wrapper (>= 1024px) - FROZEN */}
       <div
         aria-hidden="true"
         className={cn(
@@ -324,8 +408,22 @@ export function Sidebar() {
         )}
       />
 
-      {/* 3. Inner Floating Supabase-Style Navigation Sidebar */}
+      {/* 3. Tablet Layout Placeholder Wrapper (640px-1023px): pushes content smoothly */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "hidden sm:block lg:hidden shrink-0 transition-[width] duration-200 ease-out",
+          isTabletExpanded ? "w-60" : "w-16"
+        )}
+      />
+
+      {/* 4. Supabase-Style Navigation Sidebar */}
       <aside
+        id="main-sidebar"
+        ref={asideRef}
+        role={isMobileView ? "dialog" : undefined}
+        aria-modal={isMobileView && isMobileOpen ? "true" : undefined}
+        aria-label="Navigation menu"
         data-state={isExpanded ? "expanded" : "collapsed"}
         data-mode={mode}
         onPointerEnter={handlePointerEnter}
@@ -335,20 +433,23 @@ export function Sidebar() {
         className={cn(
           "fixed top-0 bottom-0 left-0 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
           "transition-all duration-200 ease-out",
-          // Mobile & Tablet drawer (< 1024px)
+          // Mobile drawer (< 640px)
           "z-50 w-72 max-w-[85vw] -translate-x-full shadow-2xl",
           isMobileOpen && "translate-x-0",
-          // Desktop rail / overlay styling (>= 1024px)
+          // Tablet docked rail / expanded (640px - 1023px)
+          "sm:z-40 sm:translate-x-0 sm:shadow-none",
+          isTablet && (isTabletExpanded ? "sm:w-60" : "sm:w-16"),
+          // Desktop rail / overlay styling (>= 1024px) - FROZEN
           "lg:z-40 lg:translate-x-0",
-          isExpanded ? "lg:w-56 lg:shadow-2xl lg:shadow-black/25" : "lg:w-14 lg:shadow-none",
-          mode === "hover" && isExpanded && "lg:ring-1 lg:ring-border/20"
+          isDesktopExpanded ? "lg:w-56 lg:shadow-2xl lg:shadow-black/25" : "lg:w-14 lg:shadow-none",
+          mode === "hover" && isDesktopExpanded && "lg:ring-1 lg:ring-border/20"
         )}
       >
         {/* Brand Header */}
         <div className="flex h-14 items-center justify-between border-b border-sidebar-border/60 px-0">
           <Link
             href="/dashboard"
-            className="flex h-full w-full items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="flex h-full flex-1 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring min-w-0"
           >
             {/* Fixed Icon Column for Logo */}
             <div className="flex h-14 w-14 shrink-0 items-center justify-center">
@@ -363,7 +464,7 @@ export function Sidebar() {
               </div>
             </div>
 
-            {/* Brand Title (Fades in without jitter) */}
+            {/* Brand Title */}
             <div
               className={cn(
                 "overflow-hidden whitespace-nowrap transition-all duration-200 ease-out",
@@ -374,16 +475,23 @@ export function Sidebar() {
             </div>
           </Link>
 
-          {/* Mobile close button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setMobileOpen(false)}
-            className="mr-2 h-9 w-9 text-muted-foreground lg:hidden"
-            aria-label="Close sidebar"
+          {/* Mobile & Tablet "<" Toggle Button (hidden at >= 1024px to freeze desktop) */}
+          <button
+            type="button"
+            onClick={handleToggle}
+            aria-label={isExpanded ? "Collapse menu" : "Expand menu"}
+            aria-expanded={isExpanded}
+            aria-controls="main-sidebar"
+            className="mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:hidden cursor-pointer"
           >
-            <X className="h-4 w-4" />
-          </Button>
+            <ChevronLeft
+              className={cn(
+                "h-5 w-5 transition-transform duration-200 ease-out",
+                // On tablet, rotate 180deg to point ">" when collapsed to rail
+                isTablet && !isTabletExpanded && "rotate-180"
+              )}
+            />
+          </button>
         </div>
 
         {/* Scrollable Navigation List (hidden scrollbar, natural scroll) */}
@@ -418,7 +526,7 @@ export function Sidebar() {
 
         {/* Footer Area: Mode Switcher & User Profile */}
         <div className="border-t border-sidebar-border/60 bg-sidebar/50 p-1.5 space-y-1">
-          {/* Sidebar Mode Switcher Control (Desktop only) */}
+          {/* Sidebar Mode Switcher Control (Desktop only >= 1024px) */}
           <div className="relative hidden lg:block" ref={modeMenuRef}>
             <button
               type="button"
@@ -512,7 +620,7 @@ export function Sidebar() {
             )}
           </div>
 
-          <Separator className="bg-sidebar-border/40 my-1" />
+          <Separator className="bg-sidebar-border/40 my-1 hidden lg:block" />
 
           {/* User Account / Cashier Profile Block */}
           {user && (() => {

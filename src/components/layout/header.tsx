@@ -33,6 +33,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 sm:gap-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-3 sm:px-4 md:px-6">
       <Button
+        id="header-menu-button"
         variant="ghost"
         size="icon"
         className="lg:hidden h-11 w-11 shrink-0"

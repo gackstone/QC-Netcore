@@ -24,6 +24,7 @@
 | **WS4: Responsive UI** | App Shell & Off-Canvas Sidebar Drawer | Completed | `sidebar.tsx`, `header.tsx` | Responsive drawer below 1024px; desktop frozen |
 | **WS4: Responsive UI** | POS Mobile & Tablet Redesign | Completed | `src/app/(dashboard)/pos/page.tsx` | Floating sticky cart bar, 2-col phone, 3-4 col tablet |
 | **WS4: Responsive UI** | Entity Pages (Inventory, Suppliers, etc.) | Completed | 12 entity pages across dashboard | Contained scroll, responsive filter cards, responsive headers |
+| **WS4: Responsive UI** | Mobile & Tablet Chevron Toggle & Persisted Rail | Completed | `sidebar.tsx`, `header.tsx`, `sidebar-store.ts`, `types/sidebar.ts` | Mobile `<` drawer collapse, tablet `<` / `>` rail toggle with localStorage persistence, accessible focus trap; desktop frozen |
 | **Deployment Sync** | Merge to main & push to GitHub remotes | Completed | Git repository | Deployment sync for live production |
 
 ---
@@ -85,6 +86,20 @@
   - Built resilient fallback query without relation embed to guarantee 200 response under any schema state.
   - Added composite index `idx_sales_reports_composite` on `(company_id, status, created_at DESC)`.
   - Enforced strict tenant and cashier scoping on branch and user parameters.
+
+### [2026-10-31] Workstream 4.1: Mobile & Tablet Sidebar Chevron Toggle
+- **Files**:
+  - `src/components/layout/sidebar.tsx`
+  - `src/components/layout/header.tsx`
+  - `src/stores/sidebar-store.ts`
+  - `src/types/sidebar.ts`
+- **Changes**:
+  - Replaced mobile "X" close button with an accessible `<ChevronLeft />` button (minimum 44x44px touch target, `aria-label`, `aria-expanded`, `aria-controls`).
+  - Mobile (< 640px): Sidebar closed by default on page load & route changes, drawer slides in from left with dimmed backdrop, body scroll lock, focus trap inside drawer, and accessible focus return to `#header-menu-button`.
+  - Tablet (640-1023px): Sidebar toggles between full expanded menu (icons + labels) and collapsed icon rail via same chevron button, with a 180° rotation (`rotate-180`) pointing `>` when collapsed. Width is smoothly tracked by content placeholder (`w-60` / `w-16`).
+  - LocalStorage persistence: User tablet preference is remembered in `quantum-tablet-sidebar`, safely read post-mount in `useEffect` (preventing React #418 hydration mismatch).
+  - Collapsed rail tooltips: Navigation items display accessible tooltips when collapsed.
+  - Desktop Freeze: All new controls, drawer backdrops, and tablet spacers are strictly gated with `lg:hidden`, leaving desktop layout (>= 1024px) 100% frozen.
 
 ### [2026-10-31] Workstream 4: Mobile & Tablet Responsiveness
 - **Files**: App shell, POS, Header, and 12 entity pages
