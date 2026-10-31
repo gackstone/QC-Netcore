@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/tooltip"
 import { useAuth } from "@/hooks/use-auth"
 import { useMediaQuery } from "@/hooks/use-media-query"
-import { useSidebarStore } from "@/stores/sidebar-store"
+import { useSidebarStore, getSavedSidebarMode } from "@/stores/sidebar-store"
 import type { SidebarMode } from "@/types/sidebar"
 import {
   LayoutDashboard,
@@ -100,6 +100,15 @@ export function Sidebar() {
   const hoverTimerRef = React.useRef<NodeJS.Timeout | null>(null)
   const leaveTimerRef = React.useRef<NodeJS.Timeout | null>(null)
   const modeMenuRef = React.useRef<HTMLDivElement>(null)
+
+  // Hydrate saved sidebar mode after mount to prevent SSR/client hydration mismatch (React #418)
+  React.useEffect(() => {
+    const savedMode = getSavedSidebarMode()
+    if (savedMode !== mode) {
+      setMode(savedMode)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Synchronize menu open state to prevent hover collapse when choosing sidebar mode
   React.useEffect(() => {

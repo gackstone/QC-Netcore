@@ -4,6 +4,10 @@ import type { SidebarMode, SidebarState } from "@/types/sidebar"
 const STORAGE_KEY = "quantum-sidebar-mode"
 
 function getInitialMode(): SidebarMode {
+  return "hover"
+}
+
+export function getSavedSidebarMode(): SidebarMode {
   if (typeof window === "undefined") return "hover"
   try {
     const saved = localStorage.getItem(STORAGE_KEY) as SidebarMode | null

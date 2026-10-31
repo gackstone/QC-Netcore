@@ -41,24 +41,10 @@ export function ThemeProvider({
   defaultTheme = "system",
   storageKey = STORAGE_KEY,
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = React.useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem(storageKey) as Theme | null
-      if (saved === "light" || saved === "dark" || saved === "system") {
-        return saved
-      }
-    }
-    return defaultTheme
-  })
-
-  const [resolvedTheme, setResolvedTheme] = React.useState<ResolvedTheme>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem(storageKey) as Theme | null
-      if (saved === "light" || saved === "dark") return saved
-      return getSystemTheme()
-    }
-    return "dark"
-  })
+  const [theme, setThemeState] = React.useState<Theme>(defaultTheme)
+  const [resolvedTheme, setResolvedTheme] = React.useState<ResolvedTheme>(
+    defaultTheme === "light" ? "light" : "dark"
+  )
 
   const setTheme = React.useCallback(
     (newTheme: Theme) => {
@@ -77,9 +63,29 @@ export function ThemeProvider({
     [storageKey]
   )
 
-  // System media query and multi-tab synchronization
+  // Hydrate saved theme after mount and subscribe to system media query / multi-tab storage changes
   React.useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
+
+    const syncFromStorage = () => {
+      let currentTheme: Theme = defaultTheme
+      try {
+        const saved = localStorage.getItem(storageKey) as Theme | null
+        if (saved === "light" || saved === "dark" || saved === "system") {
+          currentTheme = saved
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+      const nextResolved: ResolvedTheme =
+        currentTheme === "system" ? (mediaQuery.matches ? "dark" : "light") : currentTheme
+      setThemeState(currentTheme)
+      setResolvedTheme(nextResolved)
+      applyTheme(nextResolved)
+    }
+
+    // Defer initial hydration sync to microtask so SSR and first client render match cleanly
+    const timer = window.setTimeout(syncFromStorage, 0)
 
     const handleMediaChange = (e: MediaQueryListEvent) => {
       const currentSaved = (localStorage.getItem(storageKey) as Theme) || defaultTheme
@@ -103,19 +109,15 @@ export function ThemeProvider({
       }
     }
 
-    // Initial sync
-    const initialResolved = theme === "system" ? getSystemTheme() : theme
-    setResolvedTheme(initialResolved)
-    applyTheme(initialResolved)
-
     mediaQuery.addEventListener("change", handleMediaChange)
     window.addEventListener("storage", handleStorageChange)
 
     return () => {
+      window.clearTimeout(timer)
       mediaQuery.removeEventListener("change", handleMediaChange)
       window.removeEventListener("storage", handleStorageChange)
     }
-  }, [theme, storageKey, defaultTheme])
+  }, [storageKey, defaultTheme])
 
   const value = React.useMemo<ThemeContextValue>(
     () => ({
