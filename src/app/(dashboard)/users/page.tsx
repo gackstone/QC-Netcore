@@ -393,7 +393,7 @@ export default function UsersPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="first_name">
                   First Name <span className="text-destructive">*</span>
@@ -462,7 +462,7 @@ export default function UsersPage() {
             </div>
 
             {!editingUser && (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="password">
                     Password <span className="text-destructive">*</span>
@@ -502,7 +502,7 @@ export default function UsersPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>
                   Role <span className="text-destructive">*</span>

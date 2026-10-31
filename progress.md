@@ -27,6 +27,7 @@
 | **WS4: Responsive UI** | Mobile & Tablet Chevron Toggle & Persisted Rail | Completed | `sidebar.tsx`, `header.tsx`, `sidebar-store.ts`, `types/sidebar.ts` | Mobile `<` drawer collapse, tablet `<` / `>` rail toggle with localStorage persistence, accessible focus trap; desktop frozen |
 | **WS4: Responsive UI** | Floating Header-Menu Drawer (Arcade Fx Pattern) | Completed | `src/config/navigation.ts`, `live-clock.tsx`, `mobile-drawer.tsx`, `header.tsx`, `sidebar.tsx`, `dashboard-layout.tsx` | Mobile & tablet floating inset drawer with live ticking clock, active bar indicator, pinned red sign-out, header search trigger; desktop 100% frozen (16/16 exact byte-matches) |
 | **WS5: Auth & Signup** | Multi-Tenant Self-Service Sign-Up & /setup Decoupling | Completed | `src/components/auth/auth-portal.tsx`, `src/app/signup/page.tsx`, `public/landing.html`, `landing/index.html`, `src/app/setup/page.tsx`, `src/app/api/auth/signup/route.ts`, `019_signup_cleanup_and_email_verifications.sql` | Decouples sign-up from /setup bootstrap; establishes dedicated /signup route; updates landing CTAs; enables atomic owner profile upsert and direct /dashboard redirect |
+| **WS6: Responsive Modals** | Centralized Bottom-Sheet Dialog Primitive & Grid Stacks | Completed | `src/components/ui/dialog.tsx`, `src/app/globals.css`, `src/app/(dashboard)/products/page.tsx`, `customers`, `suppliers`, `expenses`, `branches`, `users`, `demo/products` | Transforms modals on mobile (< 640px) into full-width bottom sheets with pull indicator and safe-area padding; tablet & desktop centered cards; desktop (>= 1024px) 100% frozen |
 | **Deployment Sync** | Merge to main & push to GitHub remotes | Completed | Git repository | Deployment sync for live production |
 
 ---
@@ -43,6 +44,7 @@
 | **F. Net Timeouts** | `net::ERR_TIMED_OUT` on `/users` and `/customers` | Full-table unpaginated scans locking connection pool | Resolved | Added composite index `idx_sales_reports_composite`, bounded query limits, and connection recommendations |
 | **G. React #418** | Hydration mismatch error in browser console | `localStorage` state read during SSR render phase | Resolved | Deferred storage reads to `useEffect` post-mount; `suppressHydrationWarning` on `html` and `body` |
 | **H. Mobile/Tablet UI**| Sidebar stuck open (57% width), content clipped | Desktop fixed rail used on mobile without media queries | Resolved | Responsive off-canvas drawer with backdrop below 1024px; desktop frozen with 16/16 verified pixel matches |
+| **I. Mobile Modals Off-Center** | Dialog top-left anchored at screen center (50%/50%), clipping title and form off-screen | Collision between Tailwind v4 `translate` and legacy `@keyframes animate-in` specifying `transform: scale(1)` | Resolved | Decoupled scale property in `globals.css`; responsive bottom-sheet layout on mobile (< 640px) and centered cards on sm/lg |
 
 ---
 
@@ -64,10 +66,34 @@
 5. **Multi-Tenant Self-Service Onboarding Model**:
    - *Decision*: Adopt model (a) public self-service sign-up for new businesses at `/signup`.
    - *Rationale*: Allows new merchants to register independently, automatically provisioning an isolated company, Main Branch, owner profile, default roles, and categories protected by PostgreSQL RLS. Staff creation by tenant admins from `/users` remains preserved.
+6. **Responsive Bottom-Sheet Pattern for Mobile Dialogs (< 640px)**:
+   - *Decision*: On mobile viewports (< 640px), dialogs anchor to viewport bottom (`inset-x-0 bottom-0 top-auto w-full max-h-[92dvh] rounded-t-[20px] rounded-b-none border-t border-x-0 border-b-0`) with safe-area padding, while tablet and desktop remain centered modal cards.
+   - *Rationale*: Completely circumvents percentage-based centering transform bugs on mobile browser compositors, provides thumb-friendly ergonomics, accommodates long scrollable forms, and leaves desktop layout 100% frozen.
 
 ---
 
 ## 5. Change Log
+
+### [2026-10-31] Workstream 6: Mobile & Tablet Modals / Dialogs Responsive Fix
+- **Files Touched**:
+  - `src/components/ui/dialog.tsx`
+  - `src/app/globals.css`
+  - `src/app/(dashboard)/products/page.tsx`
+  - `src/app/(dashboard)/customers/page.tsx`
+  - `src/app/(dashboard)/suppliers/page.tsx`
+  - `src/app/(dashboard)/expenses/page.tsx`
+  - `src/app/(dashboard)/branches/page.tsx`
+  - `src/app/(dashboard)/users/page.tsx`
+  - `src/app/demo/products/page.tsx`
+- **Changes**:
+  - Fixed core animation conflict in `globals.css`: replaced `transform: scale(0.95)` / `transform: scale(1)` with modern CSS standard `scale: 0.97` / `scale: 1`, preventing the keyframe from overriding translation offsets.
+  - Centralized responsive layout in shared primitive `DialogContent`:
+    - Mobile (< 640px): Anchored bottom sheet (`inset-x-0 bottom-0 top-auto w-full max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[20px] rounded-b-none border-t border-x-0 border-b-0 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]`), sleek top drag handle indicator, sticky header, scrollable body, and sticky safe-area footer.
+    - Tablet (640-1023px): Centered modal card (`sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-lg sm:max-h-[85vh] sm:rounded-xl sm:border`).
+    - Desktop (>= 1024px): 100% frozen with exact desktop classes matching production baselines.
+  - Form grids across entity dialogs (Products, Customers, Suppliers, Expenses, Branches, Users) updated to collapse to single-column on mobile (`grid-cols-1 sm:grid-cols-2`) with minimum 44px touch targets.
+  - Added interactive dialog preview to `demo/products` for testability.
+  - Verified 0 type errors via `tsc --noEmit` and successful production build via `npm run build`.
 
 ### [2026-10-31] Workstream 1: Schema Drift & Migration 017 (v2, Guarded & Transactional)
 - **Files**:

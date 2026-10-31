@@ -459,8 +459,7 @@ export default function CustomersPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
+            <div className="space-y-1.5">
                 <Label htmlFor="full_name">Full Name *</Label>
                 <Input
                   id="full_name"
@@ -471,8 +470,7 @@ export default function CustomersPage() {
                   <p className="text-xs text-destructive">{formErrors.full_name}</p>
                 )}
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -505,8 +503,7 @@ export default function CustomersPage() {
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
+            <div className="space-y-1.5">
                 <Label htmlFor="credit_limit">Credit Limit (KES)</Label>
                 <Input
                   id="credit_limit"
@@ -518,7 +515,6 @@ export default function CustomersPage() {
                   }
                 />
               </div>
-            </div>
             <div className="space-y-1.5">
               <Label htmlFor="notes">Notes</Label>
               <Textarea

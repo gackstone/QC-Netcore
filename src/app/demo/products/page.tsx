@@ -3,8 +3,17 @@
 import { useDemoStore } from "@/stores/demo-store"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog"
 import { cn, formatCurrency } from "@/lib/utils"
 import { Search, Plus, Pencil } from "lucide-react"
 import { useState } from "react"
@@ -12,6 +21,7 @@ import { useState } from "react"
 export default function DemoProductsPage() {
   const products = useDemoStore((s) => s.products)
   const [search, setSearch] = useState("")
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   const filtered = products.filter((p) => !search || p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase()))
 
@@ -22,7 +32,7 @@ export default function DemoProductsPage() {
           <h1 className="text-2xl font-bold tracking-tight">Products</h1>
           <p className="text-sm text-muted-foreground">{products.length} products</p>
         </div>
-        <Button><Plus className="h-4 w-4 mr-2" /> Add Product</Button>
+        <Button onClick={() => setDialogOpen(true)}><Plus className="h-4 w-4 mr-2" /> Add Product</Button>
       </div>
 
       <Card>
@@ -80,6 +90,55 @@ export default function DemoProductsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add Product</DialogTitle>
+            <DialogDescription>
+              Fill in the details to add a new product.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="col-span-1 sm:col-span-2 space-y-1.5">
+                <Label htmlFor="demo-name">Product Name *</Label>
+                <Input id="demo-name" placeholder="e.g. Tusker Beer" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="demo-sku">SKU *</Label>
+                <Input id="demo-sku" placeholder="e.g. TB-001" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="demo-barcode">Barcode</Label>
+                <Input id="demo-barcode" placeholder="Optional" />
+              </div>
+              <div className="col-span-1 sm:col-span-2 space-y-1.5">
+                <Label htmlFor="demo-desc">Description</Label>
+                <Input id="demo-desc" placeholder="Optional description" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="demo-price">Selling Price (KES) *</Label>
+                <Input id="demo-price" type="number" placeholder="250.00" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="demo-cost">Cost Price (KES) *</Label>
+                <Input id="demo-cost" type="number" placeholder="180.00" />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => setDialogOpen(false)}>
+              Create Product
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

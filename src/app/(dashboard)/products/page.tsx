@@ -703,8 +703,8 @@ export default function ProductsPage() {
               </Button>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2 space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="col-span-1 sm:col-span-2 space-y-1.5">
                 <Label htmlFor="name">Product Name *</Label>
                 <Input
                   id="name"
@@ -752,7 +752,7 @@ export default function ProductsPage() {
                 </div>
               </div>
 
-              <div className="col-span-2 space-y-1.5">
+              <div className="col-span-1 sm:col-span-2 space-y-1.5">
                 <Label htmlFor="description">Description</Label>
                 <Textarea
                   id="description"

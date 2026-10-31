@@ -214,22 +214,22 @@
 @keyframes animate-in {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    scale: 0.97;
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    scale: 1;
   }
 }
 
 @keyframes animate-out {
   from {
     opacity: 1;
-    transform: scale(1);
+    scale: 1;
   }
   to {
     opacity: 0;
-    transform: scale(0.95);
+    scale: 0.97;
   }
 }
 
